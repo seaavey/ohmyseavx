@@ -300,6 +300,22 @@ async function checkRegistries(skills: Skill[]): Promise<void> {
           );
         }
       }
+
+      // A listed doc must be a real file inside a skill folder, so the registry
+      // cannot advertise a reference that was renamed or never written.
+      for (const doc of Array.isArray(role.docs) ? role.docs : []) {
+        if (typeof doc !== "string" || doc.length === 0) {
+          record("error", `${skill.dir}/references/registry.json: role "${id}" has an empty entry in "docs".`);
+          continue;
+        }
+        if (/^[a-z][a-z0-9+.-]*:/i.test(doc) || doc.startsWith("#")) continue;
+        if (!(await exists(resolve(doc)))) {
+          record(
+            "error",
+            `${skill.dir}/references/registry.json: role "${id}" lists doc "${doc}", which does not exist.`,
+          );
+        }
+      }
     }
   }
 }

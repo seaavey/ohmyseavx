@@ -78,8 +78,9 @@ ohmyseavx/
 ├── tsconfig.json          Typecheck config, scoped to scripts/
 ├── docs/                  Human documentation (not discoverable by the CLI)
 ├── skills/                Discoverable skills — the product
-│   ├── roles/             Category: agent roles (orchestrator + 3 quality roles)
-│   │                      each role may carry references/ with its protocols
+│   ├── roles/             Category: agent roles
+│   │                      orchestrator, 2 engineering, 3 quality
+│   │                      each role may carry references/ with its procedures
 │   └── tooling/           Category: tooling and ecosystem skills
 ├── templates/             Starting points (explicitly kept out of skills/)
 ├── scripts/               Bun tooling: validate, catalog, test, name listing
@@ -143,6 +144,7 @@ YAML dependency), and checks:
 | An `implemented` role names a skill that does not exist, or no maturity | error |
 | A `planned` role names a skill (it has none) | error |
 | A collaborator id is not a role in the registry | error |
+| A role's `docs` entry points at a file that does not exist | error |
 | Description longer than 1024 chars | warning |
 
 Skill links are checked **relative to the file containing them**, and may not escape
@@ -168,6 +170,13 @@ Verifies the repository as a consumer experiences it: discovery via
 directory, then a check that the source `skills/` tree is byte-identical afterwards.
 This is the check that a validator alone cannot make — the validator reads files, the
 CLI decides what installs.
+
+### `scripts/eval-roles.ts`
+
+Checks each engineering role declares its required sections and procedure areas, that
+every reference it links to exists, and that every scenario in `eval-scenarios.json`
+has pass and fail criteria. It does **not** score a role: that needs a real task and a
+model, and is documented in [`role-evaluation.md`](role-evaluation.md).
 
 ### Frontmatter parsing
 

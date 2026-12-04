@@ -35,6 +35,9 @@ jobs:
       - name: Validate skill definitions
         run: bun run validate
 
+      - name: Check role specifications and evaluation scenarios
+        run: bun run eval
+
       - name: Confirm the Skills CLI can discover the skills
         env:
           DISABLE_TELEMETRY: "1"

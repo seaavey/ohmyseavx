@@ -53,14 +53,14 @@ async function main(): Promise<void> {
     }
 
     if (!wroteHeader) {
-      console.log(`${pad("ID", 22)} ${pad("CATEGORY", 15)} ${pad("STATUS", 24)} NAME`);
-      console.log("-".repeat(90));
+      console.log(`${pad("ID", 22)} ${pad("CATEGORY", 15)} ${pad("STATUS", 26)} NAME`);
+      console.log("-".repeat(94));
       wroteHeader = true;
     }
 
     for (const role of roles.sort((a, b) => a.id.localeCompare(b.id))) {
       roleCount += 1;
-      console.log(`${pad(role.id, 22)} ${pad(role.category, 15)} ${pad(statusLabel(role), 24)} ${role.name}`);
+      console.log(`${pad(role.id, 22)} ${pad(role.category, 15)} ${pad(statusLabel(role), 26)} ${role.name}`);
     }
   }
 

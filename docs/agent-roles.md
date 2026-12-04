@@ -20,56 +20,75 @@ is not installable.
 | Role | Category | Status | Maturity | Mission |
 | ---- | -------- | ------ | -------- | ------- |
 | `seaavey-orchestrator` | orchestration | implemented | stable | Own a multi-step request end to end and deliver a verified result |
+| `backend-engineer` | engineering | implemented | experimental | Implement server-side change in an existing codebase |
+| `frontend-engineer` | engineering | implemented | experimental | Implement user-facing change in an existing web frontend |
 | `code-reviewer` | quality | implemented | beta | Judge a change against its stated intent |
 | `qa-engineer` | quality | implemented | beta | Establish whether the work behaves as specified |
 | `security-reviewer` | quality | implemented | beta | Find exploitable weaknesses and rank them |
-| `backend-engineer` | engineering | planned | — | Server-side behaviour: data, APIs, background work |
-| `frontend-engineer` | engineering | planned | — | User-facing interfaces and their state |
 | `full-stack-engineer` | engineering | planned | — | A thin vertical slice across a boundary |
 | `researcher` | research | planned | — | An open question answered from sources |
 
-## Why the implemented set is these four
+## The three groups
 
-The orchestrator is the entry point. The three quality roles exist because
-**verification is the part that fails silently**: work gets reported as done without
-being checked, and nothing catches it. Each owns a distinct verdict:
+| Group | Roles | Owns |
+| ----- | ----- | ---- |
+| Build | `backend-engineer`, `frontend-engineer` | Producing a working, tested change |
+| Verify | `code-reviewer`, `qa-engineer`, `security-reviewer` | Three distinct verdicts on that change |
+| Lead | `seaavey-orchestrator` | The task graph, the seam, the final report |
 
-- `code-reviewer` — "is this change correct against its intent?"
-- `qa-engineer` — "does it actually behave as specified?"
-- `security-reviewer` — "can this be exploited?"
+The split is deliberate: **a builder never signs off on its own work.** The
+engineering roles implement and hand over; the quality roles judge; the orchestrator
+owns the result. A role that both builds and approves would collapse the check that
+makes the collection worth installing.
 
-They are different questions, answered by different procedures, and combining them
-into one role produces vague output for all three. All three are `beta` because their
-output shape may still tighten with use.
+### Why the engineering roles are experimental
 
-## Why the engineering and research roles are planned
+Their procedures are complete and their expected output is defined, but they are newer
+than the quality roles and their report shape has not been settled by repeated use.
+`experimental` says exactly that — usable, expected to tighten — rather than
+`stable`, which would be a claim the use history does not support.
 
-A role earns its place by owning a procedure an agent would otherwise improvise. The
-engineering roles currently would mostly restate general good practice, and the
-quality roles already cover reviewing and verifying their output. Writing them now
-would add installable files whose content adds nothing over the reviewer roles — the
-placeholder-role failure this project exists to avoid.
+### Why these two, and not the rest
 
-They become useful once the collection targets specific stacks (a runtime's idioms,
-its tooling, its common defects), at which point each has real procedure to encode.
-Until then their registry entries stay `planned`, which is why the registry validator
-refuses an `implemented` role whose skill file does not exist.
+`backend-engineer` and `frontend-engineer` were built first because each encodes a
+real procedure an agent otherwise improvises: reconnaissance before change, a contract
+before code, four build states, keyboard operability, test levels chosen by the bug
+they must catch. Both encode *how to decide*, not general good practice.
+
+`full-stack-engineer` stays planned: it is a slice across the boundary, and with both
+ends now implemented the orchestrator can compose them directly, which is the same
+work with a clearer seam. `researcher` stays planned because no task in this
+collection yet needs it. Adding either as a file today would produce an installable
+skill with nothing in it the other roles do not already cover.
 
 ## Composition
 
 ```text
-                   seaavey-orchestrator
-              (owns the request, task graph, report)
-                            │
-        ┌───────────────────┼───────────────────┐
-        │                   │                   │
-   code-reviewer       qa-engineer       security-reviewer
-   (correctness)      (behaviour)          (exploitability)
+                       seaavey-orchestrator
+                  (owns the request, task graph, report)
+                                │
+      ┌─────────────────────────┼─────────────────────────┐
+      │                         │                         │
+  BUILD                     VERIFY                     LEAD
+      │                         │
+ ┌────┴─────┐      ┌──────────┼──────────┐
+ │          │      │          │          │
+backend-  frontend- code-     qa-       security-
+engineer  engineer reviewer  engineer  reviewer
+(server)  (browser) (correct) (behaviour)(exploit)
 ```
 
-The orchestrator delegates; the quality roles produce verdicts; the orchestrator
-verifies and owns the final result. A quality role never approves its own producer's
-work as a substitute for the orchestrator's verification.
+The orchestrator delegates; the engineers implement; the quality roles produce
+verdicts; the orchestrator verifies and owns the final result. Neither the engineers
+nor the quality roles approve their own work — that check belongs to a different role
+every time.
+
+## Delegating across the seam
+
+When a change touches both ends, the contract is settled and written down **before**
+either engineer starts, and one side owns the shared type. The orchestrator verifies
+the seam itself by running the client against the server. The full procedure is in
+[`agent-registry.md`](../skills/roles/seaavey-orchestrator/references/agent-registry.md#delegating-to-both-the-contract-first).
 
 ## Adding a role
 

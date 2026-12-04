@@ -51,6 +51,9 @@ text-only one its path or URL. State the reading of the image you are relying on
 | **Missing capability** | Neither the orchestrator nor any available role can do it → say so plainly and name what would be needed. Never simulate the missing capability or invent its output. |
 | **Context limitations** | If a task exceeds what one subagent can hold, split it by boundary rather than by size. Pass each piece the state it needs explicitly. |
 | **No subagents at all** | Do the work directly and disclose the limitation in the report. Do not fabricate a delegation that did not happen. |
+| **Two engineers on one seam** | Settle the contract before either starts, give one side ownership of the shared type, and verify the seam yourself. See [`agent-registry.md`](agent-registry.md#delegating-to-both-the-contract-first). |
+| **A subagent reports work it did not run** | Treat the whole report as unverified. Re-run the command yourself. If the output does not reproduce, the task returns to `IN_PROGRESS` with the difference recorded — not to `REVIEW`. |
+| **A builder's own test suite passes and nothing else does** | A builder passing its own tests proves nothing about the requirement. Send it to `qa-engineer` before accepting, and run the project's full suite yourself. |
 
 ## Accountability
 

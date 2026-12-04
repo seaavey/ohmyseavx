@@ -31,7 +31,7 @@ anything. It is data the orchestrator consults and `bun run catalog` prints.
 | `input` | string | yes | What it needs to start |
 | `output` | string | yes | What it returns |
 | `collaborators` | string[] | yes | Other role ids it works with; each must exist |
-| `docs` | string[] | yes | Reference paths relative to the skill folder (may be empty) |
+| `docs` | string[] | yes | Reference paths, repository-relative (may be empty); each must exist |
 
 Every field is required regardless of status, so a planned role is fully described
 before it is built; the `status` and `skill`/`maturity` combination is what changes.
@@ -45,6 +45,7 @@ before it is built; the `status` and `skill`/`maturity` combination is what chan
   its `maturity` is one of the allowed levels.
 - A `planned` role **names no skill** — it has no skill file.
 - Every `collaborators` entry is a role id that exists in the registry.
+- Every `docs` entry is a repository-relative path that exists.
 
 The `implemented`/`planned` coupling is the point: it makes it impossible to publish a
 registry entry claiming a role the repository does not contain, and impossible to

@@ -63,6 +63,7 @@ bun install              # install the two type-only dev dependencies
 bun run check            # typecheck + validate; run this before every commit
 bun run validate         # structure, naming, links, registry consistency
 bun run catalog          # print the role catalog
+bun run eval             # role specification + evaluation scenario checks
 bun run test             # discover + install every skill with the real CLI
 bun run typecheck        # tsc --noEmit
 bun run list             # what the Skills CLI discovers in skills/
@@ -115,6 +116,7 @@ in the body when the reason is not obvious.
 ## Definition of done for any change
 
 - `bun run check` exits 0.
+- `bun run eval` exits 0 — every engineering role still declares its required sections.
 - `bun run test` exits 0 — every skill discovers, installs, and leaves the source
   unchanged.
 - `bun run list` shows every skill the change adds or touches.

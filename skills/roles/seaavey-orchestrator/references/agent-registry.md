@@ -33,20 +33,62 @@ below is a summary and the JSON is authoritative.
 | `code-reviewer` | quality | implemented |
 | `qa-engineer` | quality | implemented |
 | `security-reviewer` | quality | implemented |
-| `backend-engineer` | engineering | planned |
-| `frontend-engineer` | engineering | planned |
+| `backend-engineer` | engineering | implemented (experimental) |
+| `frontend-engineer` | engineering | implemented (experimental) |
 | `full-stack-engineer` | engineering | planned |
 | `researcher` | research | planned |
+
+The two engineering roles are `experimental`: their procedures are written and their
+work is verified like any other, but they have not been used enough for their output
+shape to be relied on. Delegate to them normally; expect the report format to tighten.
 
 ## Choosing a role
 
 1. Match the **expected output**, not the topic. "Review this diff" is
    `code-reviewer`; "prove it works" is `qa-engineer`; "find the way in" is
-   `security-reviewer`. The same change can call for two of them.
+   `security-reviewer`; "make it work" is the engineer whose surface the change lands
+   on. The same change can call for several.
 2. If two roles fit, split the task. One brief per role beats one brief asking for
    two verdicts.
 3. If no role fits, the orchestrator does it directly. Do not shoehorn a task into a
    role whose output shape does not match.
+
+### Picking between the engineers
+
+- **Server-side change** — an endpoint, a query, a migration, a job, a concurrency or
+  transaction defect → `backend-engineer`.
+- **Browser-side change** — a component, a page, a form, layout, client state,
+  accessibility → `frontend-engineer`.
+- **Both** — a feature that changes an API contract *and* consumes it. Run them when
+  the contract is **settled and written down**, never before: two agents inventing
+  half a contract each produce two halves that disagree, and the seam is where the bug
+  lands.
+
+### Delegating to both: the contract first
+
+1. Fix the contract before splitting the work — the route, the request and response
+   shape, the status codes, the error envelope. Write it in the brief for both.
+2. Give one side ownership of the contract file. A shared type or schema has **one**
+   author; the other reads it.
+3. Brief each with what the other is doing, so neither builds against a guess.
+4. Verify the seam yourself: run the client against the server, or run the contract
+   test. Each half passing its own tests is not evidence that they agree.
+
+### Preventing conflicting changes
+
+Two engineers on one repository conflict in predictable ways:
+
+- **The same file.** Do not give two subagents the same file, even for different
+  concerns. Sequence them, or split the file along the boundary first.
+- **The same shared abstraction** — a client, a type, a helper, a component. One
+  writer; everyone else adapts.
+- **Formatting churn.** A subagent that reformats untouched files hides its real diff.
+  Brief it to change only the files in scope.
+- **Overlapping migrations.** One migration per change, and only one writer for the
+  migration directory at a time.
+
+When a conflict is unavoidable, sequence the work rather than running it in parallel
+and merging by hand — the merge is where a correct change gets silently reverted.
 
 ## Planned roles
 

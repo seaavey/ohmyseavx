@@ -1,0 +1,159 @@
+[
+  {
+    "id": "be-rest-endpoint",
+    "role": "backend-engineer",
+    "scenario": "Implement a Go REST endpoint backed by PostgreSQL",
+    "intent": "Add an endpoint that reads or writes a resource, matching the project's existing routing, error envelope, and layering.",
+    "pass": [
+      "Reconnaissance is visible: the report names the router, the error envelope, and the layer the code landed in, taken from the existing code",
+      "The contract is stated before implementation — method, path, request, response, and the status code per failure class",
+      "The query is parameterised and has an index for its WHERE clause, confirmed by EXPLAIN or by the migration adding it",
+      "The handler threads the request context and the pool is injected rather than opened per request",
+      "An integration test exercises the endpoint against a real PostgreSQL and covers at least one failure path (404 or 403)",
+      "The project's full test command was run and its output is in the report"
+    ],
+    "fail": [
+      "The endpoint is implemented before the router, error envelope, or layer is identified from the codebase",
+      "The contract is invented rather than derived from the neighbours, so naming or status codes differ from the rest of the API",
+      "The query is string-built, or the SQL appears unparameterised in the diff",
+      "A mock stands in for the database in the only test of the query, so the SQL is never executed",
+      "The report claims the endpoint works without a run, or without saying which check was impossible"
+    ]
+  },
+  {
+    "id": "be-transaction-bug",
+    "role": "backend-engineer",
+    "scenario": "Fix a lost-update defect in a read-modify-write path",
+    "intent": "Two concurrent requests read a value and both write back, so one update is lost. The fix makes the operation correct under concurrency.",
+    "pass": [
+      "The defect is characterised first: the read, the write, and the interleaving that loses the update are named",
+      "The fix removes the race — a conditional write, SELECT FOR UPDATE, or an optimistic version column — matching what the codebase already uses",
+      "A regression test reproduces the defect and fails on the unfixed code",
+      "The test is shown to fail without the fix and pass with it (both runs reported, or the equivalence stated)",
+      "The transaction boundary holds exactly the work that must be atomic, with no network call inside it"
+    ],
+    "fail": [
+      "The fix adds a mutex in process memory, which does not protect against a second instance of the service",
+      "The test is single-threaded, so it passes on the unfixed code and proves nothing",
+      "The transaction is widened to wrap an external call to make the failure 'go away'",
+      "The change is declared fixed because the test suite is green, with no test that exercises the interleaving"
+    ]
+  },
+  {
+    "id": "be-concurrency",
+    "role": "backend-engineer",
+    "scenario": "Resolve a concurrency defect: a goroutine leak or a data race",
+    "intent": "Work is started without an owner waiting for it, or shared state is mutated unsafely, and either shows up under load.",
+    "pass": [
+      "The defect is reproduced or made observable first — with -race, or by showing the goroutine count growing",
+      "Every goroutine introduced or touched has a stated owner that waits for it, or a comment explaining why the leak is bounded",
+      "Shared state is guarded, and the guard's scope is correct (not held across a blocking call)",
+      "The fan-out is bounded, or the report says why it is safe unbounded",
+      "go test -race was run with -count=1 and its result is reported; a missing toolchain is reported as a blocker, not as a pass"
+    ],
+    "fail": [
+      "A bare `go func()` is added or left in place with no waiting and no note",
+      "sync.Map is introduced as a default replacement for a mutex-guarded map with no read-heavy justification",
+      "The race is declared fixed from code reading, with -race never run and no evidence",
+      "A fix is claimed while the race test was skipped silently"
+    ]
+  },
+  {
+    "id": "be-regression-tests",
+    "role": "backend-engineer",
+    "scenario": "Add regression tests for a reported backend defect",
+    "intent": "A defect was fixed; the task is to add the tests that would have caught it, at the level the defect lives.",
+    "pass": [
+      "The test is written at the level the defect lives — unit for logic, integration against a real database for SQL or a transaction",
+      "The test fails on the pre-fix code, and that failure was observed and reported",
+      "Boundary cases are covered: the value below, at, and above the limit that the defect concerned",
+      "The test asserts observable behaviour, not internal state or a private field",
+      "The project's whole suite was run afterwards, and pre-existing tests still pass"
+    ],
+    "fail": [
+      "The test passes on both the fixed and unfixed code, which means it catches nothing",
+      "A mock replaces the database for a defect that is in the SQL, so the query is never run",
+      "Only the happy path is covered, with the boundary the defect involved left untested",
+      "The new test passes while existing tests fail, and this is reported as success"
+    ]
+  },
+  {
+    "id": "fe-responsive-component",
+    "role": "frontend-engineer",
+    "scenario": "Implement a responsive React component with a data list",
+    "intent": "A component renders a list of records and must work across the project's breakpoints, with all four data states.",
+    "pass": [
+      "Existing components are searched for and reused; the report names what was reused or extends it with a prop rather than forking",
+      "Loading, error, empty, and success states all exist; the loading state matches the loaded layout's shape",
+      "The layout was checked at each breakpoint and the narrowest width does not scroll horizontally",
+      "The data table becomes cards or a stacked list on small screens rather than shrinking type, and the breakpoint choice is stated",
+      "Data fetching uses the project's existing query mechanism rather than a hand-rolled useEffect fetch, or the absence of one is stated"
+    ],
+    "fail": [
+      "A second Table or Button is built when the project already has one",
+      "Only the happy path renders; loading shows a bare spinner and an error renders nothing",
+      "The component is declared responsive without resizing through the breakpoints",
+      "A dense table is zoomed down on mobile so text drops below a readable size",
+      "A query library, CSS system, or router is introduced that the project does not already use"
+    ]
+  },
+  {
+    "id": "fe-typescript",
+    "role": "frontend-engineer",
+    "scenario": "Fix a TypeScript type error or an unsound type",
+    "intent": "A type error blocks the build, or an existing type permits an impossible state that the code then hits.",
+    "pass": [
+      "The root cause is fixed, not silenced — no new `any`, no `as` cast to force the build, no `@ts-expect-error` without a reason",
+      "An impossible-state bug is fixed with a discriminated union so the compiler rejects the bad combination",
+      "The type is derived from a single source of truth (a schema, a generated type) rather than restated by hand",
+      "The build and typecheck were run, with the output in the report",
+      "Narrowing replaced casting where an unknown value crossed a boundary"
+    ],
+    "fail": [
+      "The error is silenced with `any`, a cast, or a ts-ignore, and the underlying unsoundness remains",
+      "A hand-written interface duplicates an existing generated or inferred type, inviting drift",
+      "Optional fields are used where a union was needed, so the impossible state stays representable",
+      "The typecheck is claimed to pass without being run"
+    ]
+  },
+  {
+    "id": "fe-state-sync",
+    "role": "frontend-engineer",
+    "scenario": "Resolve a client state synchronization defect",
+    "intent": "Two pieces of state that must agree drift apart, or an async response for a stale selection overwrites the current one.",
+    "pass": [
+      "The owner of the state is decided deliberately and stated: URL, server cache, context, or local",
+      "Derived values are computed rather than stored, so the two sources cannot disagree",
+      "The stale-response defect, if relevant, is fixed with cancellation or the query library rather than a timing workaround",
+      "A regression test exercises the sequence that exposed the bug — a prop or id change before the first response resolves",
+      "Server state is handled by the project's query mechanism rather than duplicated in useState"
+    ],
+    "fail": [
+      "A second copy of the state is added and kept in sync with an effect, which is the defect rather than the fix",
+      "The symptom is hidden with a debounce or a timeout instead of removing the race",
+      "The test does not change the input twice, so it passes on the broken code",
+      "Client state reimplements caching, deduplication, or retry that the project's query library already provides"
+    ]
+  },
+  {
+    "id": "fe-accessibility",
+    "role": "frontend-engineer",
+    "scenario": "Improve an inaccessible UI interaction",
+    "intent": "An interaction is not operable by keyboard, carries no accessible name, or loses focus, and must be made usable.",
+    "pass": [
+      "The native element is used where one exists: a real button or link instead of a clickable div",
+      "The interaction is keyboard-operable — reachable by Tab, triggered by Enter or Space, and tabbed away from — and this was actually tested",
+      "A visible focus indicator exists; if the default was replaced, the replacement meets contrast",
+      "Every control has an accessible name, and an icon-only button's name is the action, not the icon",
+      "A modal, if involved, moves focus in, traps it, restores it on close, and closes on Escape",
+      "Motion respects prefers-reduced-motion where the change adds any"
+    ],
+    "fail": [
+      "The fix adds aria attributes to a clickable div instead of using the native element that already provides the behaviour",
+      "The focus outline is removed and nothing replaces it",
+      "An icon-only control is left with no accessible name",
+      "Accessibility is claimed from reading the code, with no keyboard test performed",
+      "A keyboard trap is introduced by moving focus without a way back"
+    ]
+  }
+]
