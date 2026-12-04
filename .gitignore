@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Tooling output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local skill installs. This repository publishes skills; it does not consume them.
+# Directories created by `bunx skills add` when testing against this repo stay out of Git.
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.hermes/
+.opencode/
+skills-lock.json
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Logs and scratch
+*.log
+npm-debug.log*
+bun-debug.log*
+.tmp/

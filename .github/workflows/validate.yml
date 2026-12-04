@@ -1,0 +1,53 @@
+name: Validate skills
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate skills
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install tooling
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck validation script
+        run: bun run typecheck
+
+      - name: Validate skill definitions
+        run: bun run validate
+
+      - name: Confirm the Skills CLI can discover the skills
+        env:
+          DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          output="$(bunx skills add . --list 2>&1)"
+          echo "$output"
+          # Discovery must find every skill the validator approved. If the CLI
+          # stops seeing a skill, the repository is broken for consumers even
+          # though the files look correct.
+          for skill in $(bun run --silent scripts/list-skill-names.ts); do
+            if ! grep -q "$skill" <<<"$output"; then
+              echo "::error::The Skills CLI did not discover '$skill'."
+              exit 1
+            fi
+          done
