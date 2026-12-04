@@ -47,14 +47,23 @@ small Bun validation script.
 
 7. **No placeholder skills.** Do not add a skill directory with a TODO description.
    The validator rejects placeholder text and empty descriptions, and CI enforces
-   it.
+   it. Do not add a role to the registry without its skill either — the validator
+   rejects an `implemented` role whose skill does not exist, and a `planned` role that
+   claims one.
+
+8. **A skill must be self-contained.** Every relative link inside a skill must stay
+   within that skill's folder — skills install as standalone directories, so a link
+   that reaches outside breaks for consumers. The validator treats an escaping link as
+   an error.
 
 ## Commands
 
 ```bash
 bun install              # install the two type-only dev dependencies
 bun run check            # typecheck + validate; run this before every commit
-bun run validate         # structural + naming validation only
+bun run validate         # structure, naming, links, registry consistency
+bun run catalog          # print the role catalog
+bun run test             # discover + install every skill with the real CLI
 bun run typecheck        # tsc --noEmit
 bun run list             # what the Skills CLI discovers in skills/
 ```
@@ -106,6 +115,10 @@ in the body when the reason is not obvious.
 ## Definition of done for any change
 
 - `bun run check` exits 0.
+- `bun run test` exits 0 — every skill discovers, installs, and leaves the source
+  unchanged.
 - `bun run list` shows every skill the change adds or touches.
 - Documentation reflects what was actually verified — no aspirational wording.
 - No file references a path, flag, or command that does not exist.
+- A role's registry entry matches its skill: `status`, `maturity`, and `skill` path
+  all describe what is actually in the tree.

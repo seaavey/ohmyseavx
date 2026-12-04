@@ -12,7 +12,7 @@
  */
 
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { join, dirname, relative, resolve, sep } from "node:path";
 
 /** Container directory the Skills CLI walks, per the official docs. */
 const SKILLS_ROOT = "skills";
@@ -24,6 +24,27 @@ const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MIN_DESCRIPTION_LENGTH = 20;
 /** Case-insensitive substrings that indicate an unfinished description. */
 const PLACEHOLDER_MARKERS = ["todo", "tbd", "fixme", "lorem ipsum", "placeholder", "xxx"];
+/** Markdown link targets, e.g. ](references/foo.md) */
+const LINK_PATTERN = /\]\(([^)\s]+)\)/g;
+/** Fields every role entry in a registry.json must define. */
+const ROLE_REQUIRED_FIELDS = [
+  "id",
+  "name",
+  "category",
+  "status",
+  "mission",
+  "responsibilities",
+  "capabilities",
+  "constraints",
+  "input",
+  "output",
+  "collaborators",
+  "docs",
+] as const;
+/** A role is either backed by a skill, or designed but not yet written. */
+const ROLE_STATUSES = new Set(["implemented", "planned"]);
+/** Lifecycle stages a published role may be in. */
+const MATURITY_LEVELS = new Set(["experimental", "beta", "stable", "deprecated"]);
 
 type Finding = { level: "error" | "warning"; message: string };
 
@@ -106,6 +127,181 @@ async function discoverSkills(root: string, depth = 1): Promise<Skill[]> {
   }
 
   return found;
+}
+
+/**
+ * Checks that every relative link inside a skill resolves to a file that exists.
+ * Links that escape the skill folder are rejected: they work in the repository but
+ * break the moment the skill is installed on its own.
+ */
+async function checkSkillLinks(skill: Skill): Promise<void> {
+  const dir = skill.dir;
+  const dirAbs = resolve(dir);
+
+  for (const relFile of await listFiles(dir)) {
+    if (!relFile.endsWith(".md")) continue;
+    const fileAbs = resolve(dir, relFile);
+    // Markdown links are relative to the file that contains them, not to the
+    // skill root.
+    const base = dirname(fileAbs);
+    const content = await readFile(join(dir, relFile), "utf8").catch(() => "");
+    for (const match of content.matchAll(LINK_PATTERN)) {
+      const target = match[1];
+      if (!target || target.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+      const clean = target.replace(/[#?].*$/, "");
+      if (clean === "") continue;
+
+      const resolved = resolve(base, clean);
+      if (resolved !== dirAbs && !resolved.startsWith(dirAbs + sep)) {
+        record(
+          "error",
+          `${dir}/${relFile}: link "${target}" escapes the skill folder. ` +
+            `Skills install as standalone directories, so the link would break. ` +
+            `Move the file inside ${dir}/ or drop the link.`,
+        );
+        continue;
+      }
+
+      if (!(await exists(resolved))) {
+        record("error", `${dir}/${relFile}: link "${target}" points at a missing file.`);
+      }
+    }
+  }
+}
+
+/** Recursively lists files under a directory, relative to it. */
+async function listFiles(root: string, prefix = ""): Promise<string[]> {
+  const files: string[] = [];
+  for (const entry of await listDirectory(root)) {
+    if (entry.startsWith(".")) continue;
+    const path = join(root, entry);
+    const info = await stat(path).catch(() => null);
+    if (!info) continue;
+    if (info.isDirectory()) {
+      files.push(...(await listFiles(path, join(prefix, entry))));
+    } else {
+      files.push(join(prefix, entry));
+    }
+  }
+  return files;
+}
+
+/** True when the path exists as a file or directory. */
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Checks every `references/registry.json` in the repository: required fields,
+ * allowed enum values, unique ids, collaborator references, and consistency with
+ * the skills that actually exist.
+ */
+async function checkRegistries(skills: Skill[]): Promise<void> {
+  const names = new Set(skills.map((s) => s.name).filter(Boolean) as string[]);
+
+  for (const skill of skills) {
+    const registryPath = join(skill.dir, "references", "registry.json");
+    if (!(await exists(registryPath))) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readFile(registryPath, "utf8"));
+    } catch (error) {
+      record(
+        "error",
+        `${skill.dir}/references/registry.json: not valid JSON — ${(error as Error).message.split("\n")[0]}.`,
+      );
+      continue;
+    }
+
+    const roles = (parsed as { roles?: unknown }).roles;
+    if (!Array.isArray(roles)) {
+      record("error", `${skill.dir}/references/registry.json: missing a 'roles' array.`);
+      continue;
+    }
+
+    const seen = new Set<string>();
+    for (const entry of roles) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        record("error", `${skill.dir}/references/registry.json: every role must be an object.`);
+        continue;
+      }
+      const role = entry as Record<string, unknown>;
+      const id = typeof role.id === "string" ? role.id : "<missing id>";
+
+      for (const field of ROLE_REQUIRED_FIELDS) {
+        if (!(field in role)) {
+          record("error", `${skill.dir}/references/registry.json: role "${id}" is missing "${field}".`);
+        }
+      }
+
+      if (typeof role.id !== "string" || !NAME_PATTERN.test(role.id)) {
+        record(
+          "error",
+          `${skill.dir}/references/registry.json: role id "${String(role.id)}" is invalid. ` +
+            `Use lowercase letters, digits, and single hyphens.`,
+        );
+      } else if (seen.has(role.id)) {
+        record("error", `${skill.dir}/references/registry.json: duplicate role id "${role.id}".`);
+      } else {
+        seen.add(role.id);
+      }
+
+      const status = role.status;
+      if (typeof status !== "string" || !ROLE_STATUSES.has(status)) {
+        record(
+          "error",
+          `${skill.dir}/references/registry.json: role "${id}" has status "${String(status)}"; ` +
+            `use ${[...ROLE_STATUSES].join(" or ")}.`,
+        );
+      }
+
+      // An implemented role must name a skill folder that exists; a planned role
+      // must not, so the roster and the repository cannot drift apart.
+      const skillPath = typeof role.skill === "string" ? role.skill : null;
+      if (status === "implemented") {
+        if (!skillPath) {
+          record("error", `${skill.dir}/references/registry.json: role "${id}" is 'implemented' but names no skill.`);
+        } else {
+          const folder = skillPath.replace(/\/+$/, "").split("/").pop() ?? "";
+          if (!names.has(folder)) {
+            record(
+              "error",
+              `${skill.dir}/references/registry.json: role "${id}" points at "${skillPath}", ` +
+                `which is not a discoverable skill.`,
+            );
+          }
+        }
+        const maturity = role.maturity;
+        if (typeof maturity !== "string" || !MATURITY_LEVELS.has(maturity)) {
+          record(
+            "error",
+            `${skill.dir}/references/registry.json: role "${id}" is 'implemented' but its maturity ` +
+              `is "${String(maturity)}"; use ${[...MATURITY_LEVELS].join(", ")}.`,
+          );
+        }
+      } else if (skillPath) {
+        record(
+          "error",
+          `${skill.dir}/references/registry.json: role "${id}" is 'planned' but names skill "${skillPath}". ` +
+            `A planned role has no skill file; remove the field.`,
+        );
+      }
+
+      for (const collaborator of Array.isArray(role.collaborators) ? role.collaborators : []) {
+        if (typeof collaborator !== "string") continue;
+        if (!seen.has(collaborator) && !roles.some((r) => (r as { id?: unknown }).id === collaborator)) {
+          record(
+            "error",
+            `${skill.dir}/references/registry.json: role "${id}" collaborates with "${collaborator}", ` +
+              `which is not a role in the registry.`,
+          );
+        }
+      }
+    }
+  }
 }
 
 /** Splits YAML frontmatter from the markdown body. */
@@ -352,6 +548,12 @@ async function main(): Promise<void> {
     checkNaming(skill);
   }
 
+  for (const skill of skills) {
+    await checkSkillLinks(skill);
+  }
+
+  await checkRegistries(skills);
+
   await checkEmptyDirectories(SKILLS_ROOT);
 
   for (const { message } of warnings) console.warn(`warn  ${message}`);
@@ -369,6 +571,16 @@ async function main(): Promise<void> {
 
   const names = [...byName.keys()].sort().join(", ");
   console.log(`ok    ${skills.length} skill(s) valid: ${names}`);
+
+  const registries = skills.filter((skill) => skill.dir);
+  const registryCount = (
+    await Promise.all(
+      registries.map((skill) => exists(join(skill.dir, "references", "registry.json"))),
+    )
+  ).filter(Boolean).length;
+  if (registryCount > 0) {
+    console.log(`      ${registryCount} role registry(ies) valid.`);
+  }
   console.log(`      ${warnings.length} warning(s).`);
 }
 

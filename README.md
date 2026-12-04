@@ -55,12 +55,17 @@ Other install paths — scopes, agent names, copy vs. symlink, local checkouts:
 | Skill | What it does |
 | ----- | ------------ |
 | [`seaavey-orchestrator`](skills/roles/seaavey-orchestrator/SKILL.md) | Leads multi-step work: builds a task graph, delegates bounded subtasks to subagents, verifies every deliverable independently, resolves conflicting results, and reports what is done versus assumed. |
-| [`vercel-skills-cli`](skills/tooling/vercel-skills-cli/SKILL.md) | Publishes and maintains a skills repository: repository discovery rules, `SKILL.md` metadata, authoring conventions, dependency-free validation, and installation testing. |
+| [`code-reviewer`](skills/roles/code-reviewer/SKILL.md) | Reviews a specific change against its stated intent and reports only defects that are real and actionable, each with a file, a line, and evidence. |
+| [`qa-engineer`](skills/roles/qa-engineer/SKILL.md) | Establishes whether delivered work behaves as specified, with reproducible evidence and a minimal reproducer for every defect. |
+| [`security-reviewer`](skills/roles/security-reviewer/SKILL.md) | Finds exploitable weaknesses in a change and reports each with the path an attacker would take, ranked by exploitability. |
+| [`vercel-skills-cli`](skills/tooling/vercel-skills-cli/SKILL.md) | Publishes and maintains a skills repository: discovery rules, `SKILL.md` metadata, authoring conventions, dependency-free validation, and installation testing. |
 
 <!-- SKILLS:END -->
 
-Target a skill with `--skill <name>`, or install the whole set with `--all`. Both
-skills stand alone; neither assumes the other is installed.
+The four `roles/` skills form a small working set: an orchestrator and three
+verification roles. Every skill stands alone — none assumes another is installed.
+See [`docs/agent-roles.md`](docs/agent-roles.md) for the role architecture and
+`bun run catalog` for the machine-readable roster.
 
 ## Creating a skill
 
@@ -80,24 +85,27 @@ quality bar, and the structural mistakes the validator rejects.
 | ------- | ------- |
 | `bun install` | Install the two type-only dev dependencies. |
 | `bun run check` | Typecheck then validate. Run before every commit. |
-| `bun run validate` | Structural and naming checks across `skills/`. |
+| `bun run validate` | Structure, naming, reference links, and role registry consistency. |
+| `bun run catalog` | Print the role catalog from the registries. |
+| `bun run test` | Discover and install every skill with the real Skills CLI. |
 | `bun run list` | Print what the Skills CLI discovers in this repository. |
 
 `scripts/validate-skills.ts` has no third-party dependencies — it parses
 frontmatter with Bun's built-in YAML parser. CI runs the same checks on every push
-and pull request, plus an assertion that the CLI actually discovers each published
-skill.
+and pull request, plus `bun run test`, which installs each published skill into a
+clean directory and confirms the source repository is untouched.
 
 ## Repository layout
 
 ```text
 ohmyseavx/
 ├── skills/          Discoverable skills — the product
-│   ├── roles/       Agent roles and workflow-leads
+│   ├── roles/       Agent roles: the orchestrator and its verification roles
+│   │                (each may carry references/ with its protocols)
 │   └── tooling/     Tooling and ecosystem skills
-├── docs/            Architecture, authoring guide, installation
+├── docs/            Architecture, governance, roles, authoring, installation
 ├── templates/       SKILL.template.md — a starting point for contributors
-├── scripts/         Bun validator and discovery helper
+├── scripts/         Bun validator, catalog, test, and discovery helper
 └── .github/         CI
 ```
 
@@ -109,6 +117,9 @@ rules are in [docs/architecture.md](docs/architecture.md).
 ## Documentation
 
 - [Architecture](docs/architecture.md) — how the repository works and why
+- [Governance](docs/governance.md) — naming, maturity, review, deprecation
+- [Agent roles](docs/agent-roles.md) — the role architecture and composition
+- [Role standards](docs/role-standards.md) — the role catalog format
 - [Authoring guide](docs/authoring-guide.md) — how to write a skill that meets the bar
 - [Installation](docs/installation.md) — scopes, agents, local testing, troubleshooting
 - [AGENTS.md](AGENTS.md) — rules for AI agents maintaining this repository

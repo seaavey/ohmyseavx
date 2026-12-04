@@ -1,30 +1,71 @@
 #!/usr/bin/env bun
-/** Prints the names of every skill in this repository, one per line. */
+/**
+ * Prints the name of every discoverable skill, one per line.
+ *
+ * The walk mirrors the Skills CLI: container directory `skills/`, at most three
+ * levels deep, stopping at the first SKILL.md on a branch. Dependency-free and
+ * shared with scripts/catalog.ts and scripts/test-skills.ts.
+ */
 
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 const SKILLS_ROOT = "skills";
+const MAX_DEPTH = 3;
 
-async function walk(dir: string, depth = 1): Promise<string[]> {
-  if (depth > 3) return [];
-  const names: string[] = [];
-  for (const entry of await readdir(dir).catch(() => [])) {
+export type DiscoveredSkill = {
+  /** Frontmatter name, which must equal the folder name. */
+  name: string;
+  /** Skill directory, relative to the repository root. */
+  dir: string;
+};
+
+/** Reads the `name` field from a SKILL.md frontmatter block. */
+async function readName(skillFile: string): Promise<string | null> {
+  const raw = await readFile(skillFile, "utf8").catch(() => "");
+  const normalised = raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  if (!normalised.startsWith("---\n")) return null;
+  const end = normalised.indexOf("\n---", 3);
+  if (end === -1) return null;
+  const match = /^name:\s*(.+)$/m.exec(normalised.slice(4, end + 1));
+  return match?.[1] ? match[1].trim().replace(/^["']|["']$/g, "") : null;
+}
+
+const isDirectory = (path: string) =>
+  stat(path).then(
+    (s) => s.isDirectory(),
+    () => false,
+  );
+
+/** Collects every discoverable skill directory. */
+export async function findSkills(root = SKILLS_ROOT, depth = 1): Promise<DiscoveredSkill[]> {
+  if (depth > MAX_DEPTH) return [];
+  const found: DiscoveredSkill[] = [];
+
+  for (const entry of await readdir(root).catch(() => [])) {
     if (entry.startsWith(".")) continue;
-    const path = join(dir, entry);
-    if (!(await stat(path).catch(() => null))?.isDirectory()) continue;
+    const dir = join(root, entry);
+    if (!(await isDirectory(dir))) continue;
+
+    const skillFile = join(dir, "SKILL.md");
     if (
-      await stat(join(path, "SKILL.md")).then(
+      await stat(skillFile).then(
         (s) => s.isFile(),
         () => false,
       )
     ) {
-      names.push(entry);
+      found.push({ name: (await readName(skillFile)) ?? entry, dir });
       continue;
     }
-    names.push(...(await walk(path, depth + 1)));
+
+    found.push(...(await findSkills(dir, depth + 1)));
   }
-  return names;
+
+  return found;
 }
 
-for (const name of (await walk(SKILLS_ROOT)).sort()) console.log(name);
+if (import.meta.main) {
+  for (const { name } of (await findSkills()).sort((a, b) => a.name.localeCompare(b.name))) {
+    console.log(name);
+  }
+}

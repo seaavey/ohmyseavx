@@ -78,10 +78,11 @@ ohmyseavx/
 ├── tsconfig.json          Typecheck config, scoped to scripts/
 ├── docs/                  Human documentation (not discoverable by the CLI)
 ├── skills/                Discoverable skills — the product
-│   ├── roles/             Category: agent roles and workflow-leads
+│   ├── roles/             Category: agent roles (orchestrator + 3 quality roles)
+│   │                      each role may carry references/ with its protocols
 │   └── tooling/           Category: tooling and ecosystem skills
 ├── templates/             Starting points (explicitly kept out of skills/)
-├── scripts/               Bun tooling
+├── scripts/               Bun tooling: validate, catalog, test, name listing
 └── .github/workflows/     CI
 ```
 
@@ -135,16 +136,38 @@ YAML dependency), and checks:
 | Body after frontmatter is not empty | error |
 | Directories under `skills/` without a `SKILL.md` | error |
 | A `SKILL.md` shadowing another `SKILL.md` | error |
+| A relative link in a skill points at a missing file | error |
+| A relative link in a skill escapes the skill folder | error |
+| A role registry entry is missing a required field | error |
+| A role id is invalid or duplicated | error |
+| An `implemented` role names a skill that does not exist, or no maturity | error |
+| A `planned` role names a skill (it has none) | error |
+| A collaborator id is not a role in the registry | error |
 | Description longer than 1024 chars | warning |
+
+Skill links are checked **relative to the file containing them**, and may not escape
+the skill folder: skills install as standalone directories, so a link reaching outside
+would break for consumers even though it resolves in the repository.
 
 Exits non-zero on any error, so CI fails loudly.
 
 ### `scripts/list-skill-names.ts`
 
-Prints the discoverable skill names, one per line. CI uses it to assert that every
-skill the validator approved is actually visible to the Skills CLI — a check the
-validator alone cannot make, because the validator parses files while the CLI
-decides what to install.
+Exports `findSkills()` and prints the discoverable skill names, one per line. The walk
+mirrors the CLI's. `scripts/catalog.ts` and `scripts/test-skills.ts` share it, so all
+three agree on what a skill is.
+
+### `scripts/catalog.ts`
+
+Prints the role catalog from every `references/registry.json`. Read-only.
+
+### `scripts/test-skills.ts`
+
+Verifies the repository as a consumer experiences it: discovery via
+`bunx skills add . --list`, then a real install of every skill into a clean temp
+directory, then a check that the source `skills/` tree is byte-identical afterwards.
+This is the check that a validator alone cannot make — the validator reads files, the
+CLI decides what installs.
 
 ### Frontmatter parsing
 
