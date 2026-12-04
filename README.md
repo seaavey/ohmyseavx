@@ -55,12 +55,12 @@ Other install paths — scopes, agent names, copy vs. symlink, local checkouts:
 | Skill | What it does |
 | ----- | ------------ |
 | [`seaavey-orchestrator`](skills/roles/seaavey-orchestrator/SKILL.md) | Leads multi-step work: builds a task graph, delegates bounded subtasks to subagents, verifies every deliverable independently, resolves conflicting results, and reports what is done versus assumed. |
+| [`vercel-skills-cli`](skills/tooling/vercel-skills-cli/SKILL.md) | Publishes and maintains a skills repository: repository discovery rules, `SKILL.md` metadata, authoring conventions, dependency-free validation, and installation testing. |
 
 <!-- SKILLS:END -->
 
-One skill today, on purpose — a complete implementation rather than the first of
-several stubs. Target the skill you want with `--skill <name>`, or install the
-whole set with `--all`.
+Target a skill with `--skill <name>`, or install the whole set with `--all`. Both
+skills stand alone; neither assumes the other is installed.
 
 ## Creating a skill
 
@@ -93,6 +93,8 @@ skill.
 ```text
 ohmyseavx/
 ├── skills/          Discoverable skills — the product
+│   ├── roles/       Agent roles and workflow-leads
+│   └── tooling/     Tooling and ecosystem skills
 ├── docs/            Architecture, authoring guide, installation
 ├── templates/       SKILL.template.md — a starting point for contributors
 ├── scripts/         Bun validator and discovery helper

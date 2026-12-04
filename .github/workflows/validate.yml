@@ -51,3 +51,22 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Confirm every skill installs
+        env:
+          DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          # Discovery is not installation. Install each published skill into a
+          # clean directory and check the file lands at the documented path.
+          for skill in $(bun run --silent scripts/list-skill-names.ts); do
+            target="$(mktemp -d)"
+            (
+              cd "$target"
+              bunx skills add "$GITHUB_WORKSPACE" --skill "$skill" -a claude-code -y </dev/null
+              test -f ".claude/skills/$skill/SKILL.md" \
+                || { echo "::error::'$skill' did not install to .claude/skills/$skill/SKILL.md"; exit 1; }
+              echo "'$skill' installed and verified"
+            )
+            rm -rf "$target"
+          done

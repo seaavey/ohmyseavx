@@ -78,7 +78,8 @@ ohmyseavx/
 ├── tsconfig.json          Typecheck config, scoped to scripts/
 ├── docs/                  Human documentation (not discoverable by the CLI)
 ├── skills/                Discoverable skills — the product
-│   └── roles/             Category: agent roles and workflow-leads
+│   ├── roles/             Category: agent roles and workflow-leads
+│   └── tooling/           Category: tooling and ecosystem skills
 ├── templates/             Starting points (explicitly kept out of skills/)
 ├── scripts/               Bun tooling
 └── .github/workflows/     CI
@@ -92,9 +93,9 @@ and `skills/research/` tell a contributor where a new skill belongs. Three level
 is the CLI's limit, so `skills/<category>/<name>/` is as deep as this layout can go
 — a further nesting level would stop being discovered.
 
-`roles/` currently holds the orchestrator. The category is a navigation aid, not a
-namespace: it does not affect installation, and renaming a category does not break
-consumers.
+`roles/` holds the orchestrator; `tooling/` holds the Skills CLI guide. Categories
+are navigation aids, not namespaces: they do not affect installation, and renaming
+a category does not break consumers.
 
 ### Why `templates/` sits outside `skills/`
 
