@@ -116,6 +116,7 @@ ohmyseavx/
 ├── README.md                    Project overview and usage
 ├── AGENTS.md                    Instructions for AI agents maintaining this repo
 ├── CONTRIBUTING.md              How to contribute a skill
+├── LICENSE                      MIT
 ├── .editorconfig                Editor formatting rules
 ├── .gitignore
 ├── package.json                 Bun scripts and the two type-only dev deps
@@ -188,5 +189,4 @@ pull request is reviewed.
 
 ## License
 
-Not yet chosen — see the outstanding items in the Phase 1 report. Until a license
-file is added, the default "all rights reserved" applies.
+[MIT](LICENSE) © 2026 Seaavey.

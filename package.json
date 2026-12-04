@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "A modular collection of AI agent skills, roles, and workflows for the open agent skills ecosystem.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/seaavey/ohmyseavx.git"

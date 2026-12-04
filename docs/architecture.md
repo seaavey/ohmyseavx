@@ -197,5 +197,5 @@ The layout is designed to absorb growth without restructuring:
 - Add `skills.sh.json` only if a non-standard layout is ever actually needed; today
   the default `skills/` discovery is sufficient and extra configuration would be
   unused.
-- Decide and add a license, and publish to the [skills.sh](https://skills.sh)
-  directory so `bunx skills find` surfaces the collection.
+- Publish to the [skills.sh](https://skills.sh) directory so `bunx skills find`
+  surfaces the collection.
