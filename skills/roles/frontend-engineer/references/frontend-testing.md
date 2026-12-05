@@ -24,6 +24,19 @@ The accessibility tree is the interface both the user and the test consume. Quer
 by role means the test fails when the component becomes inaccessible — a second bug
 caught for free.
 
+**A test must render the component under test.** A test that builds a hand-written
+markup string (`document.body.innerHTML = \`<label><input ...>\``) and asserts on that
+string exercises the test's own HTML, not the shipped code: it passes even when the
+component is deleted or its markup changes, so it proves nothing. Import and render the
+real component (`render(<DeviceSelectionDialog … />)`, or the real route in a browser),
+then query what it produced. If the test harness cannot render the component, say so and
+mark the interaction unverified — do not substitute synthetic markup and call it a
+keyboard test.
+
+Also confirm the test's own dependencies are declared. A helper imported from a package
+that is not in `package.json` (resolvable only through a hoisted or symlinked
+`node_modules`) breaks on a clean install and is a false pass.
+
 Priority:
 
 1. `getByRole` — the element's job. `getByRole("button", { name: "Save" })`.

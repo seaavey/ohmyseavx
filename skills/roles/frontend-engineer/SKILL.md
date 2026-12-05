@@ -243,5 +243,7 @@ Done when all of these hold:
 - [ ] The change is keyboard-operable and shows a visible focus indicator.
 - [ ] The responsive modes were checked and the narrowest does not scroll sideways.
 - [ ] An interaction test covers the behaviour, and a defect fix has a regression test.
+- [ ] The interaction test renders the real component and queries what it produced — not
+      a hand-written markup string — and every helper it imports is a declared dependency.
 - [ ] No second implementation of a component or utility the project already has.
 - [ ] The report states what could not be rendered or run.

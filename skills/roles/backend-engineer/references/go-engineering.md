@@ -62,6 +62,18 @@ type orderStore interface {
 - Every `go` statement needs an answer to "who waits for this, and when does it stop?"
   A `sync.WaitGroup` or an error group is usually the answer; a comment explaining a
   bounded leak is acceptable when it genuinely is bounded.
+- **A goroutine a long-lived object starts must be stopped by that object's own
+  teardown, through the same handle that started it.** A worker parked on a
+  `context.Context` it created (or its own channel) survives `Close`/`Delete`/`Logout`
+  unless the exact cancel/close that ends it is called there. A `stop()` helper whose
+  only caller is a test is a leak, not a lifecycle: grep the call sites and confirm at
+  least one is on a production path. Give the worker its own field (`messageCancel`)
+  *and* call its stop in every teardown/replace path, or reuse the object's single
+  context so one cancel stops everything the object owns.
+- Prove a lifecycle claim by measurement, not by reading: start the object, tear it
+  down, and assert `runtime.NumGoroutine()` returns to its baseline (alias the stdlib
+  import if the package declares its own `runtime` type). "The code looks right" is not
+  evidence that the goroutine stopped.
 - Close a channel from the sender, and only from the sender. Closing from the
   receiver panics when a second sender writes.
 - Prefer a buffered channel sized to the known work over an unbuffered one when the

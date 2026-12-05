@@ -138,7 +138,7 @@
       "name": "Backend Engineer",
       "category": "engineering",
       "status": "implemented",
-      "maturity": "experimental",
+      "maturity": "beta",
       "skill": "skills/roles/backend-engineer",
       "mission": "Implement server-side change in an existing codebase — Go services, PostgreSQL data access, HTTP APIs, background work — that fits the architecture around it and is proven by the tests it runs.",
       "responsibilities": [

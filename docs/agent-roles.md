@@ -20,7 +20,7 @@ is not installable.
 | Role | Category | Status | Maturity | Mission |
 | ---- | -------- | ------ | -------- | ------- |
 | `seaavey-orchestrator` | orchestration | implemented | stable | Own a multi-step request end to end and deliver a verified result |
-| `backend-engineer` | engineering | implemented | experimental | Implement server-side change in an existing codebase |
+| `backend-engineer` | engineering | implemented | beta | Implement server-side change in an existing codebase |
 | `frontend-engineer` | engineering | implemented | experimental | Implement user-facing change in an existing web frontend |
 | `code-reviewer` | quality | implemented | beta | Judge a change against its stated intent |
 | `qa-engineer` | quality | implemented | beta | Establish whether the work behaves as specified |
@@ -41,12 +41,25 @@ engineering roles implement and hand over; the quality roles judge; the orchestr
 owns the result. A role that both builds and approves would collapse the check that
 makes the collection worth installing.
 
-### Why the engineering roles are experimental
+### Why `backend-engineer` is beta and `frontend-engineer` is still experimental
 
-Their procedures are complete and their expected output is defined, but they are newer
-than the quality roles and their report shape has not been settled by repeated use.
-`experimental` says exactly that — usable, expected to tighten — rather than
-`stable`, which would be a claim the use history does not support.
+Both roles are `implemented` and their procedures are complete. Maturity is decided by a
+scored run against the eight scenarios in
+[`scripts/eval-scenarios.json`](../scripts/eval-scenarios.json); the results are recorded
+in [`role-evaluation.md`](role-evaluation.md).
+
+`backend-engineer` passed all four of its scenarios on real repositories, so it is
+`beta`: dependable, though its output shape may still settle.
+
+`frontend-engineer` stays `experimental` because its accessibility scenario has not
+passed. The role's own criterion for that scenario is that the interaction is *actually
+keyboard-tested*; the attempts so far either faked the test with synthetic markup or
+were honestly blocked by the DOM test harness. The code fix is correct, but an unmet
+mandatory criterion keeps the role `experimental` until it is remediated and retested.
+
+`experimental` here means exactly that — usable, expected to tighten — rather than
+`stable`, which would be a claim the use history does not support. Neither role is
+`stable`: that needs the scenarios to pass again, on other codebases.
 
 ### Why these two, and not the rest
 

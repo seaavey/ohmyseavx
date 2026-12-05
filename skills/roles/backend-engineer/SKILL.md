@@ -249,5 +249,7 @@ Done when all of these hold:
 - [ ] A defect fix has a regression test that fails without the fix.
 - [ ] No contract change is unflagged; every one is named in the report.
 - [ ] Queries are parameterised and authorization is checked on the object.
-- [ ] `context` is threaded through, and no goroutine outlives its owner.
+- [ ] `context` is threaded through, and no goroutine outlives its owner — a worker a
+      long-lived object starts is stopped by that object's own teardown, proved by a
+      goroutine-count measurement, not by reading the code.
 - [ ] The report states what was not verified, rather than implying it was.
