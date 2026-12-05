@@ -94,3 +94,12 @@ T3 | Update the docs        | BLOCKED     | T1      | needs final API shape
 
 The ledger is a planning aid, not the deliverable. If it has more lines than the
 work it describes, cut it.
+
+## When the ledger outlives the session
+
+A multi-owner feature is worth recording as data rather than as notes, because the graph
+is then checkable: dependency cycles, two owners for one file, a task marked `DONE` whose
+deliverable is missing. Keep it minimal — id, objective, role, dependencies, scope,
+deliverables, acceptance, verification, status, owned files — and validate it rather than
+trusting it. `DONE` still requires `VERIFIED`; a graph that says otherwise is a claim, not
+a state.

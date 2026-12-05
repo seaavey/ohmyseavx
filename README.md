@@ -61,6 +61,7 @@ Other install paths — scopes, agent names, copy vs. symlink, local checkouts:
 | [`qa-engineer`](skills/roles/qa-engineer/SKILL.md) | Establishes whether delivered work behaves as specified, with reproducible evidence and a minimal reproducer for every defect. |
 | [`security-reviewer`](skills/roles/security-reviewer/SKILL.md) | Finds exploitable weaknesses in a change and reports each with the path an attacker would take, ranked by exploitability. |
 | [`vercel-skills-cli`](skills/tooling/vercel-skills-cli/SKILL.md) | Publishes and maintains a skills repository: discovery rules, `SKILL.md` metadata, authoring conventions, dependency-free validation, and installation testing. |
+| [`multi-agent-feature-delivery`](skills/workflows/multi-agent-feature-delivery/SKILL.md) | Coordinates several roles on one feature: shared contract first, one owner per file, isolated trees, mechanical contract check at integration, independent review, and deliberate failure experiments. States what a runtime must support before promising any of it. |
 
 <!-- SKILLS:END -->
 
@@ -68,6 +69,10 @@ The `roles/` skills are two builders and one orchestrator plus three verificatio
 roles. Each installs standalone; none assumes another is present. See
 [`docs/agent-roles.md`](docs/agent-roles.md) for the role architecture and
 `bun run catalog` for the machine-readable roster.
+
+The `workflows/` skill composes those roles for a multi-owner feature. It is a process,
+not a runtime: [`docs/evaluations/phase-6.md`](docs/evaluations/phase-6.md) records what
+was actually executed, including the capabilities this runtime could not provide.
 
 ## Creating a skill
 

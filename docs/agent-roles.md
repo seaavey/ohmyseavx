@@ -77,6 +77,23 @@ One Phase 5 run is recorded, and a single round is not the "used more than once"
 `beta` gate asks for. Maturity stays where Phase 4 left it until the whole gate is met,
 not only the blocker that was cleared.
 
+### Composing the roles
+
+[`skills/workflows/multi-agent-feature-delivery`](../skills/workflows/multi-agent-feature-delivery/SKILL.md)
+composes two builders, a reviewer, QA and security around one feature: a shared contract
+agreed first, one owner per file, isolated trees, a mechanical contract check at
+integration, and failure experiments. Phase 6 exercised it on one feature in
+`seaavey/WABot-SaaS` and recorded which parts were real and which the runtime could not
+provide — see [`evaluations/phase-6.md`](evaluations/phase-6.md). The short version: the
+process, isolation, integration and failure detection are demonstrated; independent
+agents, concurrent roles and independent review are blocked, because this runtime cannot
+spawn them.
+
+The role instructions now state those runtime dependencies where they matter — delegation
+(“confirm the mechanism exists before writing a brief”), the task graph (validate it), the
+quality gates (a contract-agreement gate and an independence gate), and failure recovery
+(contract drift, scope creep, green without coverage, self-approval).
+
 ### Why these two, and not the rest
 
 `backend-engineer` and `frontend-engineer` were built first because each encodes a

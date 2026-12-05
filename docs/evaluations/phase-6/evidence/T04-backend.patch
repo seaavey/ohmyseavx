@@ -1,0 +1,459 @@
+diff --git a/backend/internal/api/admin_billing_handlers.go b/backend/internal/api/admin_billing_handlers.go
+index 9380af3..e8764e7 100644
+--- a/backend/internal/api/admin_billing_handlers.go
++++ b/backend/internal/api/admin_billing_handlers.go
+@@ -11,6 +11,7 @@ import (
+ 
+ 	"wabot/backend/internal/bot/commands"
+ 	"wabot/backend/internal/commerce/billing"
++	"wabot/backend/internal/worker"
+ )
+ 
+ var serverStartTime = time.Now()
+@@ -323,18 +324,69 @@ func (s *Server) adminLogs(w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ type AdminHealthInfo struct {
+-	Status            string `json:"status"`
+-	UptimeSeconds     int64  `json:"uptime_seconds"`
+-	DatabaseLatencyMs int64  `json:"database_latency_ms"`
+-	ActiveConnections int    `json:"active_connections"`
+-	GoroutinesCount   int    `json:"goroutines_count"`
+-	HeapAllocBytes    uint64 `json:"heap_alloc_bytes"`
+-	TotalAllocBytes   uint64 `json:"total_alloc_bytes"`
+-	SysBytes          uint64 `json:"sys_bytes"`
+-	NumGC             uint32 `json:"num_gc"`
+-	ConnectedDevices  int    `json:"connected_devices"`
+-	TotalDevices      int    `json:"total_devices"`
+-	BackgroundWorkers string `json:"background_workers"`
++	Status            string       `json:"status"`
++	UptimeSeconds     int64        `json:"uptime_seconds"`
++	DatabaseLatencyMs int64        `json:"database_latency_ms"`
++	ActiveConnections int          `json:"active_connections"`
++	GoroutinesCount   int          `json:"goroutines_count"`
++	HeapAllocBytes    uint64       `json:"heap_alloc_bytes"`
++	TotalAllocBytes   uint64       `json:"total_alloc_bytes"`
++	SysBytes          uint64       `json:"sys_bytes"`
++	NumGC             uint32       `json:"num_gc"`
++	ConnectedDevices  int          `json:"connected_devices"`
++	TotalDevices      int          `json:"total_devices"`
++	BackgroundWorkers string       `json:"background_workers"`
++	Worker            WorkerHealth `json:"worker"`
++}
++
++// WorkerHealth reports the scheduled pass that actually finished. A zero state
++// (never ran, worker absent) reports "never" rather than the old constant, so an
++// operator can tell a live worker from a stopped one.
++type WorkerHealth struct {
++	Status              string  `json:"status"`
++	LastPassAt          *string `json:"last_pass_at"`
++	LastPassAgeSeconds  *int64  `json:"last_pass_age_seconds"`
++	StaleAfterSeconds   int64   `json:"stale_after_seconds"`
++	TasksFailedLastPass int     `json:"tasks_failed_last_pass"`
++}
++
++// staleAfterFallbackSeconds is 2 × the default one-hour interval. It is used when
++// no worker is attached, so the field still describes the default schedule.
++const staleAfterFallbackSeconds int64 = 7200
++
++// workerHealthInfo converts the worker's snapshot into the response shape. A
++// timestamp is emitted only when a pass actually completed.
++func workerHealthInfo(h worker.PassHealth) WorkerHealth {
++	info := WorkerHealth{
++		Status:            h.Status,
++		StaleAfterSeconds: h.StaleAfterSeconds,
++	}
++	if info.StaleAfterSeconds <= 0 {
++		info.StaleAfterSeconds = staleAfterFallbackSeconds
++	}
++	if !h.HasPass {
++		info.Status = "never"
++		return info
++	}
++	finished := h.LastPassAt.UTC().Format(time.RFC3339)
++	age := h.AgeSeconds
++	info.LastPassAt = &finished
++	info.LastPassAgeSeconds = &age
++	info.TasksFailedLastPass = h.TasksFailedLastPass
++	return info
++}
++
++// workerStatusLabel keeps the legacy background_workers vocabulary intact: the
++// happy path still reads "running", and the other states stop lying.
++func workerStatusLabel(status string) string {
++	switch status {
++	case "ok":
++		return "running"
++	case "stale":
++		return "stale"
++	default:
++		return "never"
++	}
+ }
+ 
+ func (s *Server) adminHealth(w http.ResponseWriter, r *http.Request) {
+@@ -372,6 +424,11 @@ func (s *Server) adminHealth(w http.ResponseWriter, r *http.Request) {
+ 		}
+ 	}
+ 
++	workerInfo := WorkerHealth{Status: "never", StaleAfterSeconds: staleAfterFallbackSeconds}
++	if s.worker != nil {
++		workerInfo = workerHealthInfo(s.worker.Health())
++	}
++
+ 	info := AdminHealthInfo{
+ 		Status:            dbStatus,
+ 		UptimeSeconds:     int64(time.Since(serverStartTime).Seconds()),
+@@ -384,7 +441,8 @@ func (s *Server) adminHealth(w http.ResponseWriter, r *http.Request) {
+ 		NumGC:             m.NumGC,
+ 		ConnectedDevices:  connectedDevices,
+ 		TotalDevices:      totalDevices,
+-		BackgroundWorkers: "running",
++		BackgroundWorkers: workerStatusLabel(workerInfo.Status),
++		Worker:            workerInfo,
+ 	}
+ 
+ 	respond(w, 200, info, "", "")
+diff --git a/backend/internal/api/admin_health_test.go b/backend/internal/api/admin_health_test.go
+new file mode 100644
+index 0000000..34bcdab
+--- /dev/null
++++ b/backend/internal/api/admin_health_test.go
+@@ -0,0 +1,106 @@
++package api
++
++import (
++	"encoding/json"
++	"io"
++	"log/slog"
++	"net/http/httptest"
++	"testing"
++	"time"
++
++	"wabot/backend/internal/worker"
++)
++
++func TestWorkerHealthInfoNeverOmitsTheTimestamp(t *testing.T) {
++	info := workerHealthInfo(worker.PassHealth{Status: "never", StaleAfterSeconds: 7200})
++
++	if info.Status != "never" {
++		t.Fatalf("status = %q, want never", info.Status)
++	}
++	if info.LastPassAt != nil {
++		t.Fatalf("LastPassAt = %v, want nil so no fabricated timestamp is reported", *info.LastPassAt)
++	}
++	if info.LastPassAgeSeconds != nil {
++		t.Fatalf("LastPassAgeSeconds = %v, want nil", *info.LastPassAgeSeconds)
++	}
++	if info.StaleAfterSeconds != 7200 {
++		t.Fatalf("StaleAfterSeconds = %d, want 7200", info.StaleAfterSeconds)
++	}
++}
++
++func TestWorkerHealthInfoReportsACompletedPass(t *testing.T) {
++	finished := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
++
++	info := workerHealthInfo(worker.PassHealth{
++		Status:              "ok",
++		HasPass:             true,
++		LastPassAt:          finished,
++		AgeSeconds:          240,
++		StaleAfterSeconds:   7200,
++		TasksFailedLastPass: 1,
++	})
++
++	if info.LastPassAt == nil || *info.LastPassAt != "2026-12-05T12:00:00Z" {
++		t.Fatalf("LastPassAt = %v, want RFC3339 UTC", info.LastPassAt)
++	}
++	if info.LastPassAgeSeconds == nil || *info.LastPassAgeSeconds != 240 {
++		t.Fatalf("LastPassAgeSeconds = %v, want 240", info.LastPassAgeSeconds)
++	}
++	if info.TasksFailedLastPass != 1 {
++		t.Fatalf("TasksFailedLastPass = %d, want 1", info.TasksFailedLastPass)
++	}
++}
++
++func TestWorkerHealthInfoHasADefaultStaleWindow(t *testing.T) {
++	info := workerHealthInfo(worker.PassHealth{Status: "never"})
++
++	if info.StaleAfterSeconds != staleAfterFallbackSeconds {
++		t.Fatalf("StaleAfterSeconds = %d, want the documented fallback %d",
++			info.StaleAfterSeconds, staleAfterFallbackSeconds)
++	}
++}
++
++func TestWorkerStatusLabelKeepsTheLegacyVocabulary(t *testing.T) {
++	cases := map[string]string{"ok": "running", "stale": "stale", "never": "never", "": "never"}
++	for in, want := range cases {
++		if got := workerStatusLabel(in); got != want {
++			t.Fatalf("workerStatusLabel(%q) = %q, want %q", in, got, want)
++		}
++	}
++}
++
++// The handler must not claim a running worker when none is attached, which is
++// also the shape of a server whose worker failed to start.
++func TestAdminHealthWithoutAWorkerReportsNever(t *testing.T) {
++	s := &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
++	rec := httptest.NewRecorder()
++	req := httptest.NewRequest("GET", "/api/v1/admin/health", nil)
++
++	s.adminHealth(rec, req)
++
++	if rec.Code != 200 {
++		t.Fatalf("status = %d, want 200", rec.Code)
++	}
++	var envelope struct {
++		Data struct {
++			Status            string       `json:"status"`
++			BackgroundWorkers string       `json:"background_workers"`
++			Worker            WorkerHealth `json:"worker"`
++		} `json:"data"`
++	}
++	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
++		t.Fatalf("decode response: %v", err)
++	}
++	if envelope.Data.BackgroundWorkers != "never" {
++		t.Fatalf("background_workers = %q, want never", envelope.Data.BackgroundWorkers)
++	}
++	if envelope.Data.Worker.Status != "never" {
++		t.Fatalf("worker.status = %q, want never", envelope.Data.Worker.Status)
++	}
++	if envelope.Data.Worker.LastPassAt != nil {
++		t.Fatalf("worker.last_pass_at = %v, want null", *envelope.Data.Worker.LastPassAt)
++	}
++	if envelope.Data.Status == "" {
++		t.Fatal("database status was dropped")
++	}
++}
+diff --git a/backend/internal/worker/health_test.go b/backend/internal/worker/health_test.go
+new file mode 100644
+index 0000000..c8b9176
+--- /dev/null
++++ b/backend/internal/worker/health_test.go
+@@ -0,0 +1,110 @@
++package worker
++
++import (
++	"context"
++	"io"
++	"log/slog"
++	"testing"
++	"time"
++)
++
++func quietWorker(interval time.Duration) *Worker {
++	return New(nil, nil, nil, Options{
++		Interval: interval,
++		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
++	})
++}
++
++func TestHealthReportsNeverBeforeAnyCompletedPass(t *testing.T) {
++	w := quietWorker(time.Hour)
++
++	health := w.Health()
++
++	if health.Status != "never" {
++		t.Fatalf("status = %q, want never", health.Status)
++	}
++	if health.HasPass {
++		t.Fatal("HasPass = true before any pass finished")
++	}
++	if !health.LastPassAt.IsZero() {
++		t.Fatalf("LastPassAt = %v, want the zero time so it is never rendered", health.LastPassAt)
++	}
++	if health.StaleAfterSeconds != 7200 {
++		t.Fatalf("StaleAfterSeconds = %d, want 7200 for a one-hour interval", health.StaleAfterSeconds)
++	}
++}
++
++func TestHealthReportsARecentPassAsOK(t *testing.T) {
++	w := quietWorker(time.Hour)
++	w.recordPass(time.Now().Add(-30*time.Second), 0)
++
++	health := w.Health()
++
++	if health.Status != "ok" {
++		t.Fatalf("status = %q, want ok", health.Status)
++	}
++	if !health.HasPass {
++		t.Fatal("HasPass = false after a completed pass")
++	}
++	if health.AgeSeconds < 29 || health.AgeSeconds > 31 {
++		t.Fatalf("AgeSeconds = %d, want about 30", health.AgeSeconds)
++	}
++	if health.TasksFailedLastPass != 0 {
++		t.Fatalf("TasksFailedLastPass = %d, want 0", health.TasksFailedLastPass)
++	}
++}
++
++func TestHealthFlagsAnOldPassAsStale(t *testing.T) {
++	w := quietWorker(time.Hour)
++	w.recordPass(time.Now().Add(-3*time.Hour), 0)
++
++	if health := w.Health(); health.Status != "stale" {
++		t.Fatalf("status = %q, want stale for a pass older than two intervals", health.Status)
++	}
++}
++
++func TestHealthFlagsAFreshPassWithAFailedTaskAsStale(t *testing.T) {
++	w := quietWorker(time.Hour)
++	w.recordPass(time.Now(), 2)
++
++	health := w.Health()
++
++	if health.Status != "stale" {
++		t.Fatalf("status = %q, want stale: a pass that failed a task is not healthy", health.Status)
++	}
++	if health.TasksFailedLastPass != 2 {
++		t.Fatalf("TasksFailedLastPass = %d, want 2", health.TasksFailedLastPass)
++	}
++}
++
++func TestHealthRespectsACustomInterval(t *testing.T) {
++	w := quietWorker(10 * time.Minute)
++
++	if health := w.Health(); health.StaleAfterSeconds != 1200 {
++		t.Fatalf("StaleAfterSeconds = %d, want 1200 for a ten-minute interval", health.StaleAfterSeconds)
++	}
++}
++
++func TestCancelledPassIsNotRecorded(t *testing.T) {
++	w := quietWorker(time.Hour)
++	ctx, cancel := context.WithCancel(context.Background())
++	cancel()
++
++	w.RunOnce(ctx)
++
++	health := w.Health()
++	if health.Status != "never" || health.HasPass {
++		t.Fatalf("an interrupted pass was recorded as evidence of health: %+v", health)
++	}
++}
++
++func TestHealthClampsAClockStepBackwards(t *testing.T) {
++	w := quietWorker(time.Hour)
++	w.recordPass(time.Now().Add(time.Hour), 0)
++
++	health := w.Health()
++
++	if health.AgeSeconds != 0 {
++		t.Fatalf("AgeSeconds = %d, want 0 when the recorded finish is in the future", health.AgeSeconds)
++	}
++}
+diff --git a/backend/internal/worker/worker.go b/backend/internal/worker/worker.go
+index 34d96e8..e258733 100644
+--- a/backend/internal/worker/worker.go
++++ b/backend/internal/worker/worker.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"log/slog"
++	"sync"
+ 	"sync/atomic"
+ 	"time"
+ 
+@@ -56,6 +57,33 @@ type Worker struct {
+ 	// deletion that did not happen; production leaves it nil and revokeDevice
+ 	// resolves the real implementation.
+ 	revoke func(context.Context, string, string) (bool, error)
++
++	// pass guards the outcome of the most recent completed pass. RunOnce writes
++	// it from the worker goroutine and an HTTP handler reads it, so it is a
++	// mutex and not a bare field; it is deliberately in-memory, because the
++	// question it answers is whether this process's worker is alive.
++	pass passOutcome
++}
++
++type passOutcome struct {
++	mu       sync.Mutex
++	hasPass  bool
++	finished time.Time
++	failed   int
++}
++
++// PassHealth is a read-only snapshot of the worker's last completed pass, with
++// the staleness verdict already computed so every caller reports the same thing.
++type PassHealth struct {
++	Status string // "ok", "stale" or "never"
++	// LastPassAt is the finish time of the last completed pass. It is only
++	// meaningful when HasPass is true; a zero value must never be rendered as a
++	// real timestamp.
++	LastPassAt          time.Time
++	HasPass             bool
++	AgeSeconds          int64
++	StaleAfterSeconds   int64
++	TasksFailedLastPass int
+ }
+ 
+ func New(db *pgxpool.Pool, wa *sessions.Manager, allowance *entitlement.Allowance, opts Options) *Worker {
+@@ -117,15 +145,68 @@ func (w *Worker) RunOnce(ctx context.Context) {
+ 		{"notification_email_retries", w.ProcessNotificationEmailRetries},
+ 		{"orphaned_device_cleanup", w.ProcessOrphanedDeviceCleanup},
+ 	}
++	failed := 0
+ 	for _, task := range tasks {
+ 		if err := ctx.Err(); err != nil {
+ 			w.log.Warn("worker pass stopped early", "reason", err)
++			// An interrupted pass is not evidence the worker is healthy, so it
++			// is not recorded; the previous completed pass stays the answer.
+ 			return
+ 		}
+ 		if err := task.run(ctx); err != nil {
++			failed++
+ 			w.log.Error("worker task failed", "task", task.name, "error", err)
+ 		}
+ 	}
++	w.recordPass(time.Now(), failed)
++}
++
++// recordPass stores the outcome of a pass that ran to the end of its task list.
++func (w *Worker) recordPass(finished time.Time, failed int) {
++	w.pass.mu.Lock()
++	defer w.pass.mu.Unlock()
++	w.pass.hasPass = true
++	w.pass.finished = finished
++	w.pass.failed = failed
++}
++
++// staleAfter is the age at which a completed pass stops counting as healthy:
++// two missed intervals, which leaves room for one slow pass without flapping.
++func (w *Worker) staleAfter() time.Duration {
++	return 2 * w.interval
++}
++
++// Health reports the last completed pass. A pass with a failed task is not
++// healthy even when it is recent: the worker ran, but part of it did not work.
++func (w *Worker) Health() PassHealth {
++	now := time.Now()
++	health := PassHealth{
++		Status:            "never",
++		StaleAfterSeconds: int64(w.staleAfter().Seconds()),
++	}
++
++	w.pass.mu.Lock()
++	hasPass, finished, failed := w.pass.hasPass, w.pass.finished, w.pass.failed
++	w.pass.mu.Unlock()
++
++	if !hasPass {
++		return health
++	}
++
++	age := now.Sub(finished)
++	if age < 0 {
++		// A clock step backwards must not report a negative age.
++		age = 0
++	}
++	health.HasPass = true
++	health.LastPassAt = finished
++	health.AgeSeconds = int64(age.Seconds())
++	health.TasksFailedLastPass = failed
++	health.Status = "ok"
++	if failed > 0 || age > w.staleAfter() {
++		health.Status = "stale"
++	}
++	return health
+ }
+ 
+ // ProcessSubscriptionExpirations transitions expired subscriptions into grace_period (3 days)

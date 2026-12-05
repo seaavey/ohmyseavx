@@ -81,7 +81,8 @@ ohmyseavx/
 │   ├── roles/             Category: agent roles
 │   │                      orchestrator, 2 engineering, 3 quality
 │   │                      each role may carry references/ with its procedures
-│   └── tooling/           Category: tooling and ecosystem skills
+│   ├── tooling/           Category: tooling and ecosystem skills
+│   └── workflows/         Category: processes that compose several roles
 ├── templates/             Starting points (explicitly kept out of skills/)
 ├── scripts/               Bun tooling: validate, catalog, test, name listing
 └── .github/workflows/     CI

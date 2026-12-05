@@ -1,0 +1,27 @@
+## go build ./...
+exit 0
+
+## go vet ./...
+exit 0
+
+## go test -count=1 ./...
+ok  	wabot/backend/internal/bot/runtime/pairflow	0.026s
+ok  	wabot/backend/internal/bot/runtime/reply	0.018s
+ok  	wabot/backend/internal/bot/runtime/replytext	0.008s
+ok  	wabot/backend/internal/bot/runtime/ssewriter	2.010s
+ok  	wabot/backend/internal/bot/runtime/statusstream	0.005s
+ok  	wabot/backend/internal/bot/runtime/statusview	0.004s
+ok  	wabot/backend/internal/bot/settings	0.008s
+ok  	wabot/backend/internal/commerce/billing	0.009s
+ok  	wabot/backend/internal/commerce/entitlement	0.009s
+ok  	wabot/backend/internal/ops/abuse	0.008s
+?   	wabot/backend/internal/ops/admin	[no test files]
+ok  	wabot/backend/internal/ops/support	0.007s
+ok  	wabot/backend/internal/platform/config	0.004s
+ok  	wabot/backend/internal/platform/database	0.025s
+?   	wabot/backend/internal/platform/mediatest	[no test files]
+ok  	wabot/backend/internal/platform/ratelimit	0.030s
+ok  	wabot/backend/internal/platform/storage	0.083s
+ok  	wabot/backend/internal/platform/testdb	0.014s
+ok  	wabot/backend/internal/scrapers	1.704s
+ok  	wabot/backend/internal/worker	0.012s

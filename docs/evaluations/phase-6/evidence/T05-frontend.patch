@@ -1,0 +1,239 @@
+diff --git a/frontend/src/hooks/useAdminBilling.ts b/frontend/src/hooks/useAdminBilling.ts
+index d68a42a..7872a68 100644
+--- a/frontend/src/hooks/useAdminBilling.ts
++++ b/frontend/src/hooks/useAdminBilling.ts
+@@ -1,5 +1,6 @@
+ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+ import { api } from "@/src/lib/api"
++import type { WorkerHealth } from "@/src/lib/admin-health"
+ import { adminListQuery, normalizeAdminPage, type AdminPage, type AdminSort } from "@/src/lib/admin-table"
+ import type { Order, Plan } from "./useBilling"
+ 
+@@ -49,6 +50,9 @@ export type AdminHealth = {
+   connected_devices: number
+   total_devices: number
+   background_workers: string
++  // Absent on a backend that predates the worker-liveness contract; the page
++  // must render unknown rather than assume the worker is running.
++  worker?: WorkerHealth
+ }
+ 
+ export type BotCommand = {
+diff --git a/frontend/src/lib/admin-health.test.ts b/frontend/src/lib/admin-health.test.ts
+index e2cbf74..0138bb5 100644
+--- a/frontend/src/lib/admin-health.test.ts
++++ b/frontend/src/lib/admin-health.test.ts
+@@ -4,7 +4,9 @@ import {
+   formatBytes,
+   formatHealthTimestamp,
+   formatUptime,
++  formatWorkerAge,
+   getSystemStatusInfo,
++  getWorkerStatusInfo,
+ } from "./admin-health"
+ 
+ describe("admin-health pure logic", () => {
+@@ -169,4 +171,65 @@ describe("admin-health pure logic", () => {
+       expect(formatted).toMatch(/22[.:]30[.:]45/) // UTC+7
+     })
+   })
++
++  describe("formatWorkerAge", () => {
++    it("returns an explicit unknown string when the age is missing or invalid", () => {
++      expect(formatWorkerAge(null)).toBe("waktu tidak diketahui")
++      expect(formatWorkerAge(undefined)).toBe("waktu tidak diketahui")
++      expect(formatWorkerAge(Number.NaN)).toBe("waktu tidak diketahui")
++      expect(formatWorkerAge(-5)).toBe("waktu tidak diketahui")
++    })
++
++    it("formats seconds, minutes, hours, and days", () => {
++      expect(formatWorkerAge(5)).toBe("baru saja")
++      expect(formatWorkerAge(59)).toBe("baru saja")
++      expect(formatWorkerAge(60)).toBe("1 menit lalu")
++      expect(formatWorkerAge(240)).toBe("4 menit lalu")
++      expect(formatWorkerAge(3600)).toBe("1 jam lalu")
++      expect(formatWorkerAge(3900)).toBe("1 jam 5 menit lalu")
++      expect(formatWorkerAge(86400)).toBe("1 hari lalu")
++    })
++  })
++
++  describe("getWorkerStatusInfo", () => {
++    it("reports a healthy worker in the success tone", () => {
++      const info = getWorkerStatusInfo({ status: "ok", last_pass_age_seconds: 90 })
++      expect(info.level).toBe("ok")
++      expect(info.tone).toBe("success")
++      expect(info.badgeLabel).toBe("Berjalan")
++      expect(info.description).toBe("Terakhir: 1 menit lalu")
++    })
++
++    it("reports a late worker in the warning tone with the failed task count", () => {
++      const info = getWorkerStatusInfo({
++        status: "stale",
++        last_pass_age_seconds: 10800,
++        tasks_failed_last_pass: 2,
++      })
++      expect(info.level).toBe("stale")
++      expect(info.tone).toBe("warning")
++      expect(info.badgeLabel).toBe("Terlambat")
++      expect(info.description).toBe("Terakhir: 3 jam lalu · 2 tugas gagal")
++    })
++
++    it("reports a worker that never completed a pass in the danger tone", () => {
++      const info = getWorkerStatusInfo({ status: "never", last_pass_at: null, last_pass_age_seconds: null })
++      expect(info.level).toBe("never")
++      expect(info.tone).toBe("danger")
++      expect(info.badgeLabel).toBe("Belum pernah jalan")
++    })
++
++    it("never claims success when the object or the verdict is missing", () => {
++      for (const input of [undefined, null, {}, { status: null }, { status: "something-else" }]) {
++        const info = getWorkerStatusInfo(input as never)
++        expect(info.level).toBe("unknown")
++        expect(info.tone).toBe("neutral")
++        expect(info.badgeLabel).toBe("Tidak diketahui")
++      }
++    })
++
++    it("accepts a status in any case or with surrounding whitespace", () => {
++      expect(getWorkerStatusInfo({ status: " OK " }).level).toBe("ok")
++    })
++  })
+ })
+diff --git a/frontend/src/lib/admin-health.ts b/frontend/src/lib/admin-health.ts
+index 749ceb4..c038d57 100644
+--- a/frontend/src/lib/admin-health.ts
++++ b/frontend/src/lib/admin-health.ts
+@@ -104,6 +104,91 @@ export function calculateFleetRatio(connected?: number | null, total?: number |
+   }
+ }
+ 
++/**
++ * Worker liveness as reported by GET /api/v1/admin/health. Every field is
++ * optional because an older backend omits the object entirely, and a missing
++ * field must render as unknown, never as healthy.
++ */
++export interface WorkerHealth {
++  status?: string | null
++  last_pass_at?: string | null
++  last_pass_age_seconds?: number | null
++  stale_after_seconds?: number | null
++  tasks_failed_last_pass?: number | null
++}
++
++export type WorkerStatusLevel = "ok" | "stale" | "never" | "unknown"
++
++export interface WorkerStatusInfo {
++  level: WorkerStatusLevel
++  tone: "success" | "warning" | "danger" | "neutral"
++  badgeLabel: string
++  description: string
++}
++
++/**
++ * Formats the age of the last completed worker pass into Indonesian copy.
++ */
++export function formatWorkerAge(seconds?: number | null): string {
++  if (seconds === null || seconds === undefined || isNaN(seconds) || seconds < 0) {
++    return "waktu tidak diketahui"
++  }
++  const total = Math.floor(seconds)
++  if (total < 60) return "baru saja"
++  const minutes = Math.floor(total / 60)
++  if (minutes < 60) return `${minutes} menit lalu`
++  const hours = Math.floor(minutes / 60)
++  const restMinutes = minutes % 60
++  if (hours < 24) return restMinutes > 0 ? `${hours} jam ${restMinutes} menit lalu` : `${hours} jam lalu`
++  const days = Math.floor(hours / 24)
++  return `${days} hari lalu`
++}
++
++/**
++ * Derives the badge tone, label, and subtext for the worker tile from the
++ * server's verdict. An absent or unrecognised verdict is "unknown" so the tile
++ * cannot claim success it did not receive.
++ */
++export function getWorkerStatusInfo(worker?: WorkerHealth | null): WorkerStatusInfo {
++  const status = worker?.status?.toLowerCase().trim()
++
++  if (status === "ok") {
++    return {
++      level: "ok",
++      tone: "success",
++      badgeLabel: "Berjalan",
++      description: `Terakhir: ${formatWorkerAge(worker?.last_pass_age_seconds)}`,
++    }
++  }
++
++  if (status === "stale") {
++    const failed = worker?.tasks_failed_last_pass ?? 0
++    const suffix = failed > 0 ? ` \u00b7 ${failed} tugas gagal` : ""
++    return {
++      level: "stale",
++      tone: "warning",
++      badgeLabel: "Terlambat",
++      description: `Terakhir: ${formatWorkerAge(worker?.last_pass_age_seconds)}${suffix}`,
++    }
++  }
++
++  if (status === "never") {
++    return {
++      level: "never",
++      tone: "danger",
++      badgeLabel: "Belum pernah jalan",
++      description: "Tidak ada pass yang selesai sejak server hidup",
++    }
++  }
++
++  return {
++    level: "unknown",
++    tone: "neutral",
++    badgeLabel: "Tidak diketahui",
++    description: "Status worker tidak tersedia dari server",
++  }
++}
++
+ /**
+  * Formats a health sync timestamp in WIB (Asia/Jakarta) timezone.
+  */
+diff --git a/frontend/src/pages/admin-health.tsx b/frontend/src/pages/admin-health.tsx
+index 3ff9288..491b1b3 100644
+--- a/frontend/src/pages/admin-health.tsx
++++ b/frontend/src/pages/admin-health.tsx
+@@ -17,6 +17,7 @@ import {
+   formatHealthTimestamp,
+   formatUptime,
+   getSystemStatusInfo,
++  getWorkerStatusInfo,
+ } from "@/src/lib/admin-health"
+ import { cn } from "@/src/lib/utils"
+ import { Badge } from "@/src/ui/badge"
+@@ -31,6 +32,7 @@ export function AdminHealthPage() {
+   const fleetRatio = calculateFleetRatio(health?.connected_devices, health?.total_devices)
+   const isDbHealthy = health?.status?.toLowerCase() === "healthy"
+   const formattedUptime = formatUptime(health?.uptime_seconds ?? 0)
++  const workerInfo = getWorkerStatusInfo(health?.worker)
+ 
+   return (
+     <AdminShell
+@@ -194,17 +196,15 @@ export function AdminHealthPage() {
+               isLoading={isLoading && !health}
+             />
+ 
+-            {/* 4. Worker Background */}
++            {/* 4. Worker Background — the tone follows the server's verdict, not a constant */}
+             <AdminMetricCard
+               label="Worker Background"
+               value={
+-                <AdminStatusBadge tone="success" className="text-xs font-semibold px-2.5 py-0.5">
+-                  {health?.background_workers
+-                    ? health.background_workers.charAt(0).toUpperCase() + health.background_workers.slice(1)
+-                    : "Running"}
++                <AdminStatusBadge tone={workerInfo.tone} className="text-xs font-semibold px-2.5 py-0.5">
++                  {isError && !health ? "Tidak diketahui" : workerInfo.badgeLabel}
+                 </AdminStatusBadge>
+               }
+-              subtext="Billing & Engine workers"
++              subtext={isError && !health ? "Gagal memuat status worker" : workerInfo.description}
+               icon={<IconShieldCheck size={16} aria-hidden="true" />}
+               isLoading={isLoading && !health}
+             />

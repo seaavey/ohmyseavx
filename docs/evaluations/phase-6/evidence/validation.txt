@@ -1,0 +1,31 @@
+## bun run check
+$ tsc --noEmit
+$ bun run scripts/validate-skills.ts
+ok    8 skill(s) valid: backend-engineer, code-reviewer, frontend-engineer, multi-agent-feature-delivery, qa-engineer, seaavey-orchestrator, security-reviewer, vercel-skills-cli
+      1 role registry(ies) valid.
+      0 warning(s).
+
+## bun run eval
+      This checks the specification, not the performance — see docs/role-evaluation.md.
+ok    1 evaluation run record(s), 1 unique run id(s), 9 scenario definition(s)
+      0 warning(s).
+ok    12 collaboration task(s), contract, runtime, integration, evidence and failure records present.
+      0 warning(s).
+
+## bun test
+
+ 20 pass
+ 0 fail
+ 31 expect() calls
+Ran 20 tests across 2 files. [355.00ms]
+
+## bun run test (CLI discovery + install)
+ok    install is read-only: skills/ unchanged
+
+ok    8 skill(s) discoverable and installable.
+
+## bun run list (skills discovered)
+$ bunx skills add . --list | grep -E "^(frontend|backend|code|qa|security|seaavey|vercel|multi)"
+│    frontend-engineer
+│    vercel-skills-cli
+│    multi-agent-feature-delivery

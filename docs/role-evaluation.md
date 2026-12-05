@@ -73,6 +73,9 @@ The campaigns live beside this document, in [`evaluations/`](evaluations/):
 - [`evaluations/phase-5.md`](evaluations/phase-5.md) — Phase 5: frontend test
   infrastructure, the second codebase, the scope-control scenario, repeated rounds, and
   cross-model evidence.
+- [`evaluations/phase-6.md`](evaluations/phase-6.md) — Phase 6: one feature delivered
+  across backend and frontend with a shared contract, isolated trees, integration and
+  failure experiments, plus the collaboration capabilities the runtime could not provide.
 - [`evaluations/runs/`](evaluations/runs/) — one JSON file per execution, with
   criterion-level verdicts, commands, review, and runtime metadata.
 

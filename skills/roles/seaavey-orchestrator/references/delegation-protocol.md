@@ -65,3 +65,22 @@ text-only one its path or URL. State the reading of the image you are relying on
 - Delegating is not a way to reduce responsibility; it is a way to increase
   throughput on independent work.
 - If verification is impossible, mark the item unverified and say why.
+
+## When the runtime cannot delegate
+
+Delegation assumes a mechanism that can start another agent. Confirm it exists before
+writing a brief: a missing mechanism changes the plan, not the wording.
+
+Without one, the honest options are:
+
+1. **Do the work yourself**, applying each role's instructions in turn, and say so in the
+   report. Separate worktrees and separate patches still buy real isolation.
+2. **Report the capability as `BLOCKED`**, with the observation that established it ("the
+   tool surface has no spawn tool").
+
+Never simulate it: a single agent writing "backend agent reports…" is a fabrication, and
+it destroys the one thing delegation is for — a result you did not produce and can check.
+
+Three claims are especially easy to fake and must be evidenced separately: *independence*
+(the reviewer was not the author), *concurrency* (two roles ran at once, with timings) and
+*cross-model* (a different model actually produced the second result).

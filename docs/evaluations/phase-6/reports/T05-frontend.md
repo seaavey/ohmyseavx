@@ -1,0 +1,24 @@
+## T05 — frontend-engineer
+
+- **Objective:** show the real worker verdict and pass age on the admin health page.
+- **Status:** DONE
+- **Files created:** none
+- **Files modified:** `frontend/src/hooks/useAdminBilling.ts` (type only), `frontend/src/lib/admin-health.ts`, `frontend/src/lib/admin-health.test.ts`, `frontend/src/pages/admin-health.tsx`
+- **Implementation summary:**
+  - `WorkerHealth` (all fields optional) and `getWorkerStatusInfo` / `formatWorkerAge` added to `lib/admin-health.ts`, next to the existing pure helpers. The verdict maps to tone and copy: `ok → success/"Berjalan"`, `stale → warning/"Terlambat"` (with the failed-task count when non-zero), `never → danger/"Belum pernah jalan"`, anything else `→ neutral/"Tidak diketahui"`.
+  - `AdminHealth.worker` is optional, so a backend that predates the contract renders `Tidak diketahui` rather than implying success.
+  - The Worker Background tile now uses `tone={workerInfo.tone}`; the hardcoded `tone="success"` and the `"Running"` fallback are gone. A failed health request shows "Tidak diketahui" / "Gagal memuat status worker".
+- **Commands executed:**
+  - `bun test` → 297 pass, 0 fail, 1509 expect() calls (baseline in this worktree before the change: 290 pass)
+  - `tsc -p tsconfig.app.json --noEmit` → exit 0
+  - `bunx --bun vite build` → exit 0, built in 3.47s
+  - `prettier --check` on the four files → clean
+- **Test results:** 7 new tests in `admin-health.test.ts` (25 total in that file). Covered: unknown on missing/invalid age, formatting at each unit boundary, ok/stale/never verdicts, missing object, null status, unrecognised status, and case/whitespace tolerance.
+- **Acceptance criteria results:**
+  - §10.5 type extended, helper tested for all three statuses, unknown, and age formatting — PASS
+  - §10.6 tile renders the helper output, no hardcoded success tone — PASS (also asserted by the contract check)
+  - §10.7 `bun test`, `tsc`, `vite build` — PASS
+  - §10.8 no new dependency — PASS (`package.json` unchanged)
+- **Discovered issues:** `stale` covers both "too old" and "recent pass with a failed task", so the Indonesian label "Terlambat" is imprecise for the second case; the failure count in the subtext is the mitigation.
+- **Remaining limitations:** the tile is covered by helper tests and a production build, not by a browser test. The repository has no browser end-to-end suite (known limitation #6), so layout and tone rendering were not visually verified.
+- **Suggested follow-up:** a component render test for the tile once the repository has a DOM test setup, and copy that distinguishes "late" from "failed".

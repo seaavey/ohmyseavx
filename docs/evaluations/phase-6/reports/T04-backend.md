@@ -1,0 +1,26 @@
+## T04 — backend-engineer
+
+- **Objective:** record each completed worker pass and report it from `GET /api/v1/admin/health`.
+- **Status:** DONE
+- **Files created:** `backend/internal/worker/health_test.go`, `backend/internal/api/admin_health_test.go`
+- **Files modified:** `backend/internal/worker/worker.go`, `backend/internal/api/admin_billing_handlers.go`
+- **Implementation summary:**
+  - `Worker` gained a mutex-guarded `passOutcome` (`hasPass`, `finished`, `failed`). `RunOnce` counts failed tasks and calls `recordPass` only after the task loop completes; the early `return` on a cancelled context skips it, so an interrupted pass never becomes evidence of health.
+  - `Worker.Health()` returns a `PassHealth` snapshot with the verdict already computed: `never` with no completed pass, `ok` when the pass is inside `2 × interval` and had no failures, `stale` otherwise. Age is clamped at 0 so a clock step backwards cannot emit a negative age.
+  - `AdminHealthInfo` gained `worker` (`WorkerHealth`: `status`, `last_pass_at`, `last_pass_age_seconds`, `stale_after_seconds`, `tasks_failed_last_pass`). `last_pass_at` and `last_pass_age_seconds` are pointers so "no pass" serialises as `null`, never as a zero timestamp.
+  - `background_workers` is now derived by `workerStatusLabel`: `ok → "running"` (unchanged happy path), `stale → "stale"`, anything else → `"never"`. An absent worker reports `never`, not `"running"`.
+- **Commands executed:**
+  - `gofmt -l internal/` → no output
+  - `go vet ./...` → exit 0
+  - `go build ./...` → exit 0
+  - `go test -race ./internal/worker/ -v` → 7 tests, all PASS, race detector clean
+  - `go test ./internal/api/ -run "TestWorker|TestAdminHealth" -v` → 5 tests, all PASS
+- **Test results:** 12 new tests, 0 failures. None requires a database.
+- **Acceptance criteria results:**
+  - §10.1 `AdminHealthInfo` carries the fields and `background_workers` is derived — PASS (`admin_health_test.go`, `workerStatusLabel` table test)
+  - §10.2 never → ok → stale, failed task, cancelled pass — PASS (`health_test.go`)
+  - §10.3 handler covers absent worker, never, recent, stale — PASS for absent worker (`TestAdminHealthWithoutAWorkerReportsNever`) and for the conversion of recent/stale snapshots (`TestWorkerHealthInfoReportsACompletedPass`); the *stale* snapshot conversion is covered by its `status` passthrough, not by a separate handler-level assertion.
+  - §10.4 `go vet`, `go build`, package tests — PASS. Database-backed tests in `./...` skip without `TEST_DATABASE_URL` (repository-known limitation #7); reported, not counted as coverage.
+- **Discovered issues:** a fresh pass that failed one task is reported as `stale`, so the frontend label reads "Terlambat" for a recent but partly failing pass. This is contract §6's definition; the wording is a follow-up, not a defect in this change.
+- **Remaining limitations:** state is per process and resets on restart; a restart shows `never` until the first pass completes.
+- **Suggested follow-up:** distinct copy or status for "ran but failed a task"; persist last-pass time if the question becomes deployment-wide rather than process-local.

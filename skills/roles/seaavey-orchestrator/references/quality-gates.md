@@ -16,6 +16,8 @@ do not skip one because the task "feels" done.
 | **Test verification** | Any task with tests | The tests were run and their output seen, not assumed. A test that was not run is not evidence. |
 | **Security** | Changes touching input, auth, secrets, or dependencies | No secret material committed, untrusted input validated at the sink, and any dependency change is intentional. |
 | **Documentation** | Any change that alters behaviour, structure, or usage | The docs describing the change match what was built. Stale docs are a regression. |
+| **Contract agreement** | A change split across two owners (backend/frontend, service/client) | The wire shape one side emits was compared with the shape the other side consumes — by parsing both, not by reading one and assuming |
+| **Independence** | Any gate whose value comes from being done by someone else | The reviewer was not the author, in a session the author did not control. Same session and model does not pass this gate, however careful the review |
 | **Regression** | Any change to existing behaviour | What worked before still works, shown by a test or a before/after check. |
 | **Final acceptance** | Every task before `DONE` | The `VERIFIED` result satisfies the original objective, not just the subtask. |
 

@@ -51,3 +51,12 @@ clarification".
   return when the fix is undone.
 - Never rewrite history to hide a failure. A corrected mistake reported honestly is
   worth more than a clean-looking log.
+
+## Failures that only appear when work is split
+
+| Failure | How it shows up | Response |
+| ------- | --------------- | -------- |
+| **Contract drift** | Both halves build and both suites pass, but one renamed or reshaped a field | Compare the two schemas mechanically before integration — parse the emitter and the consumer and diff the field names. Neither unit suite catches this on its own |
+| **Scope creep between owners** | A file outside the ownership table appears in the diff, "while I was there" | Reject the patch, return it to the owner, and re-apply only the scoped files |
+| **Green without coverage** | A suite reports `ok` because every relevant test skipped, or a test asserts on synthetic input | Read what ran, not just the exit code; a skipped test is `NOT_TESTED` |
+| **Self-approval** | The author's own session marks the review passed | Score independence as `BLOCKED`, not `PASS`, and say whose session it was |

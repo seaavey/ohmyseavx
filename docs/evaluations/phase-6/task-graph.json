@@ -1,0 +1,187 @@
+{
+  "phase": 6,
+  "campaign": "phase-6",
+  "target": {
+    "repository": "seaavey/WABot-SaaS",
+    "base_commit": "a3be67e2541b653ee12a2d6d15b4120bbfbc814a",
+    "feature": "worker liveness in admin health"
+  },
+  "contract": "docs/evaluations/phase-6/feature-contract.md",
+  "convention": "deliverables are artifacts in this repository; owner_files are the paths a role may change in the target repository",
+  "execution_model": {
+    "mode": "single-runtime sequential role execution",
+    "independent_agents": false,
+    "parallel_worktrees": true,
+    "note": "One runtime session executed every role in its own worktree, sequentially. Work was isolated per role, but no two roles ran at the same time and no role ran in a session independent of the orchestrator."
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "objective": "Audit the OhMySeaavx repository state, roles, maturity, and evaluation infrastructure",
+      "role": "seaavey-orchestrator",
+      "dependencies": [],
+      "scope": "Read-only inspection of the repository",
+      "deliverables": ["docs/evaluations/phase-6.md#1-initial-audit"],
+      "acceptance": "Branch, HEAD, working tree, six implemented roles, maturity, registry, and the Phase 5 record are stated from inspection",
+      "verification": "git status, git log, bun run catalog, file listing",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T02",
+      "objective": "Establish the runtime's actual multi-agent capabilities",
+      "role": "seaavey-orchestrator",
+      "dependencies": ["T01"],
+      "scope": "Runtime inspection only; no execution",
+      "deliverables": ["docs/evaluations/phase-6/runtime.md"],
+      "acceptance": "Each capability (subagent spawning, concurrent sessions, isolation, result return, independent review) is stated as supported or not, with the observation behind it",
+      "verification": "Inspection of the available tool surface and a worktree/concurrency probe",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T03",
+      "objective": "Select the target codebase and the bounded feature, and agree the shared contract",
+      "role": "seaavey-orchestrator",
+      "dependencies": ["T01", "T02"],
+      "scope": "Contract authoring; no implementation",
+      "deliverables": ["docs/evaluations/phase-6/feature-contract.md"],
+      "acceptance": "The feature traces to a documented gap; API, semantics, validation, error behaviour, acceptance criteria, and ownership are specific enough for two implementers to work without inventing interfaces",
+      "verification": "Contract reviewed against the cited source lines",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T04",
+      "objective": "Record worker pass state and expose it from the admin health endpoint",
+      "role": "backend-engineer",
+      "dependencies": ["T03"],
+      "scope": "backend/internal/worker/worker.go, backend/internal/api/admin_billing_handlers.go and their tests",
+      "constraints": ["No database migration", "No route change", "Race-detector clean"],
+      "deliverables": [
+        "docs/evaluations/phase-6/reports/T04-backend.md",
+        "docs/evaluations/phase-6/evidence/T04-backend.patch"
+      ],
+      "acceptance": "Contract §3, §5, §6, §7, §10.1-§10.4",
+      "verification": "go vet ./..., go build ./..., go test ./internal/worker/... ./internal/api/...",
+      "status": "DONE",
+      "owner_files": [
+        "backend/internal/worker/worker.go",
+        "backend/internal/worker/health_test.go",
+        "backend/internal/api/admin_billing_handlers.go",
+        "backend/internal/api/admin_health_test.go"
+      ]
+    },
+    {
+      "id": "T05",
+      "objective": "Render the worker verdict and pass age in the admin health page",
+      "role": "frontend-engineer",
+      "dependencies": ["T03"],
+      "scope": "frontend/src/hooks/useAdminBilling.ts (type), frontend/src/lib/admin-health.ts and its test, frontend/src/pages/admin-health.tsx",
+      "constraints": ["No new dependency", "Tolerate a missing worker object", "No hardcoded success tone"],
+      "deliverables": [
+        "docs/evaluations/phase-6/reports/T05-frontend.md",
+        "docs/evaluations/phase-6/evidence/T05-frontend.patch"
+      ],
+      "acceptance": "Contract §2, §4, §10.5-§10.7",
+      "verification": "bun test, tsc -p tsconfig.app.json --noEmit, vite build",
+      "status": "DONE",
+      "owner_files": [
+        "frontend/src/hooks/useAdminBilling.ts",
+        "frontend/src/lib/admin-health.ts",
+        "frontend/src/lib/admin-health.test.ts",
+        "frontend/src/pages/admin-health.tsx"
+      ]
+    },
+    {
+      "id": "T06",
+      "objective": "Integrate both patches in a clean integration worktree and verify the API/frontend contract agrees",
+      "role": "seaavey-orchestrator",
+      "dependencies": ["T04", "T05"],
+      "scope": "Integration worktree only; no new feature code",
+      "deliverables": ["docs/evaluations/phase-6/integration-results.md"],
+      "acceptance": "Both patches apply to one tree, backend tests pass, frontend suite/typecheck/build pass, the JSON field names match the frontend type, and no file outside the contract's ownership changed",
+      "verification": "git apply, go test, bun test, tsc, vite build, field-by-field comparison",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T07",
+      "objective": "Independently review the integrated change for correctness, scope, and maintainability",
+      "role": "code-reviewer",
+      "dependencies": ["T06"],
+      "scope": "Review only; findings are dispositions, not edits",
+      "deliverables": ["docs/evaluations/phase-6/reports/T07-code-review.md"],
+      "acceptance": "Every finding has severity, evidence, and disposition; scope compliance is checked against the contract's ownership table",
+      "verification": "Diff inspection against the contract",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T08",
+      "objective": "Verify the feature's acceptance criteria and integration behaviour",
+      "role": "qa-engineer",
+      "dependencies": ["T06", "T07"],
+      "scope": "Verification only",
+      "deliverables": ["docs/evaluations/phase-6/reports/T08-qa.md"],
+      "acceptance": "Each of contract §10's criteria has a verdict backed by a command and its output; error and empty states are exercised",
+      "verification": "Re-run of every check, plus the failure experiments in T09",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T09",
+      "objective": "Prove the collaboration detects and recovers from three realistic failures",
+      "role": "qa-engineer",
+      "dependencies": ["T06"],
+      "scope": "Isolated copies only; never the integration tree",
+      "deliverables": ["docs/evaluations/phase-6/failures/"],
+      "acceptance": "Contract mismatch, incomplete builder deliverable, and an introduced regression are each detected by a named check, and the recovery is recorded",
+      "verification": "Each failure is reproduced by a command whose output is captured",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T10",
+      "objective": "Review the change for authorization, input validation, and data exposure",
+      "role": "security-reviewer",
+      "dependencies": ["T06"],
+      "scope": "Security review of the endpoint and the rendered fields",
+      "deliverables": ["docs/evaluations/phase-6/reports/T10-security-review.md"],
+      "acceptance": "Authorization path confirmed unchanged, new fields classified as non-sensitive, findings dispositioned",
+      "verification": "Route and middleware inspection plus the handler test",
+      "status": "DONE",
+      "owner_files": []
+    },
+    {
+      "id": "T11",
+      "objective": "Publish the reusable workflow skill and record the campaign",
+      "role": "seaavey-orchestrator",
+      "dependencies": ["T04", "T05", "T06", "T07", "T08", "T09", "T10"],
+      "scope": "skills/workflows/multi-agent-feature-delivery, docs/evaluations/phase-6.md, docs/evaluations/phase-6/",
+      "deliverables": [
+        "skills/workflows/multi-agent-feature-delivery/SKILL.md",
+        "docs/evaluations/phase-6.md"
+      ],
+      "acceptance": "The skill states runtime-dependent capabilities separately from the process; the campaign document scores every collaboration criterion",
+      "verification": "bun run check, bun run eval, bun run list, bun run test",
+      "status": "DONE",
+      "owner_files": [
+        "skills/workflows/multi-agent-feature-delivery/SKILL.md",
+        "docs/evaluations/phase-6.md"
+      ]
+    },
+    {
+      "id": "T12",
+      "objective": "Close Phase 6 with the validation gates and the repository commit",
+      "role": "seaavey-orchestrator",
+      "dependencies": ["T11"],
+      "scope": "Validation and commit in OhMySeaavx only",
+      "deliverables": ["docs/evaluations/phase-6/evidence/validation.txt"],
+      "acceptance": "Every gate in AGENTS.md exits 0 and the diff contains only the intended files",
+      "verification": "bun run check, bun run eval, bun run test, bun run list, git diff",
+      "status": "DONE",
+      "owner_files": []
+    }
+  ]
+}

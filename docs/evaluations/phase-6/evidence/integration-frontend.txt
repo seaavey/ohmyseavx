@@ -1,0 +1,17 @@
+## bun test
+ 297 pass
+ 0 fail
+ 1509 expect() calls
+Ran 297 tests across 30 files. [652.00ms]
+
+## tsc
+exit 0
+
+## vite build
+dist/assets/chart-Dd9QjweL.js                                   341.07 kB │ gzip: 101.68 kB
+
+✓ built in 2.79s
+
+## prettier
+Checking formatting...
+All matched files use Prettier code style!
