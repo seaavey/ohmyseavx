@@ -18,6 +18,7 @@
     "eval": "bun run scripts/eval-roles.ts && bun run scripts/validate-eval-runs.ts && bun run scripts/validate-collaboration.ts",
     "eval:runs": "bun run scripts/validate-eval-runs.ts",
     "collab": "bun run scripts/validate-collaboration.ts",
+    "commit:check": "bun run scripts/check-commit-message.ts",
     "list": "bunx skills add . --list"
   },
   "devDependencies": {

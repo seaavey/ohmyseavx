@@ -32,6 +32,11 @@ jobs:
       - name: Typecheck validation script
         run: bun run typecheck
 
+      - name: Reject promotional commit trailers
+        # Same script the local commit-msg hook runs. Merge commits are skipped,
+        # and a human Co-Authored-By is allowed; see AGENTS.md.
+        run: bun run scripts/check-commit-message.ts --rev HEAD
+
       - name: Validate skill definitions
         run: bun run validate
 

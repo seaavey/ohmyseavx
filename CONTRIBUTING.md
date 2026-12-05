@@ -119,15 +119,48 @@ A skill is ready when all of these are true:
 ## Submitting a pull request
 
 1. Branch from `main` — `feat/my-new-skill` or `fix/<what>`.
-2. Commit using Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`).
-   Keep the subject under 72 characters.
+2. Commit using the [Git Commit Message Policy](#git-commit-message-policy):
+   Conventional Commits, subject under 72 characters, no tool-generated trailers.
 3. Push and open a pull request against `main`.
-4. CI runs `bun run check`, a typecheck, and a discovery assertion. It must pass.
+4. CI runs `bun run check`, a typecheck, a commit-message check, and a discovery
+   assertion. It must pass.
 5. In the description, state the problem the skill solves and include the output of
    your install test from step 7 above.
 
 Keep pull requests focused: one skill or one fix each. Reviewing five skills at once
 means all five get a shallow review.
+
+## Git Commit Message Policy
+
+The authoritative version is in [`AGENTS.md`](AGENTS.md#git-commit-message-policy); this
+section is the short form for people.
+
+**Format.** `<type>(<scope>): <description>` — `feat`, `fix`, `docs`, `chore`, `ci`,
+`refactor`, `test`, `perf`, `build`, `style`, `revert`. Lowercase description, subject
+under 72 characters. Body only when the reason is not obvious from the subject.
+
+**Prohibited.** Never append a tool signature or promotional trailer: `🤖 Generated with …`,
+`Generated with …`, `Assisted by …`, `Created by …`, `Made with …`, `AI Generated`, or a
+`Co-Authored-By:` line naming an AI tool. Legitimate human co-authors are fine.
+
+**Identity.** Commit as yourself with the identity already configured here. Do not invent
+an author, do not change global Git configuration, and do not add a tool as co-author.
+
+**Enforcement.** Turn the hook on once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`.githooks/commit-msg` runs `scripts/check-commit-message.ts` and rejects a prohibited
+trailer; CI runs the same script against the pushed commit. Check a message by hand with:
+
+```bash
+bun run scripts/check-commit-message.ts --rev HEAD
+```
+
+**History.** The policy is prospective. Do not rewrite published commits to remove an old
+trailer.
 
 ## Reporting a bug in a skill
 

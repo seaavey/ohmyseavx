@@ -1,0 +1,26 @@
+#!/usr/bin/env bun
+/**
+ * Commit-msg hook. Installed by pointing Git at this directory:
+ *
+ *   git config core.hooksPath .githooks
+ *
+ * The check lives in scripts/check-commit-message.ts so the hook and CI run the
+ * same rules. If Bun is unavailable the hook does not block the commit — a
+ * contributor without the toolchain should still be able to work.
+ */
+
+import { spawnSync } from "node:child_process";
+
+const messagePath = process.argv[2];
+if (!messagePath) process.exit(0);
+
+const hasBun = spawnSync("bun", ["--version"], { stdio: "ignore" }).status === 0;
+if (!hasBun) {
+  console.warn("commit-msg: bun not found, skipping commit message check");
+  process.exit(0);
+}
+
+const result = spawnSync("bun", ["run", "scripts/check-commit-message.ts", messagePath], {
+  stdio: "inherit",
+});
+process.exit(result.status ?? 0);

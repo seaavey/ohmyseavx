@@ -107,11 +107,64 @@ When you change how skills are structured, update in lockstep:
 - `scripts/validate-skills.ts` (the rule itself)
 - `AGENTS.md` (if the rule belongs in the non-negotiables)
 
-## Commit conventions
+## Git Commit Message Policy
 
-Conventional Commits style: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`.
-A skill addition is `feat:`. Keep the subject under 72 characters and explain *why*
-in the body when the reason is not obvious.
+This policy is permanent and applies prospectively to every commit. It is the rule for
+humans and for any AI coding agent working here. See also
+[`CONTRIBUTING.md`](CONTRIBUTING.md#git-commit-message-policy).
+
+### Message format
+
+Conventional Commits: `<type>(<scope>): <description>` — `feat`, `fix`, `docs`, `chore`,
+`ci`, `refactor`, `test`, `perf`, `build`, `style`, `revert`. A skill addition is `feat:`.
+Lowercase description, subject under 72 characters, body only when the *why* is not
+obvious. State what changed, not who generated it.
+
+### Prohibited trailers
+
+Never append, and never let a tool append:
+
+- `🤖 Generated with …` or any robot-emoji signature
+- `Generated with …`, `Assisted by …`, `Created by …`, `Made with …`, `AI Generated`
+- `Co-Authored-By: <tool>` — no AI tool, agent, or model as co-author
+- any other promotional or tool-branding trailer
+
+Legitimate human co-author trailers are allowed and welcome. The prohibition is on tool
+branding, not on people.
+
+### Identity
+
+Use the existing repository identity. Never replace the author, invent a human, falsify
+someone else's authorship, or change global Git configuration. Commits in this repository
+are authored by the maintainer account, and an agent must not add itself as an author or
+committer.
+
+### Enforcement
+
+- `scripts/check-commit-message.ts` is the single rule implementation.
+- Local: `git config core.hooksPath .githooks` once per clone; `.githooks/commit-msg` then
+  rejects a prohibited trailer before the commit is created.
+- CI: the workflow runs the same check against the pushed commit.
+- Both are dependency-free Bun scripts. Neither rejects an ordinary message, a merge
+  commit, a human co-author, or a comment line.
+
+### Before committing
+
+```bash
+git diff --cached
+git var GIT_AUTHOR_IDENT
+git var GIT_COMMITTER_IDENT
+git log -1 --format=full   # after the commit, to confirm what was recorded
+```
+
+Review the staged diff, the proposed message, and the identity. If a prohibited trailer
+is already in the message buffer, remove it rather than amending a published commit.
+
+### History
+
+This policy is prospective. Do not rewrite, amend, rebase, or force-push a published
+commit to strip attribution from it: history integrity outranks cosmetics, and old
+commits are a record of what the tooling of the time did.
 
 ## Definition of done for any change
 
@@ -120,6 +173,7 @@ in the body when the reason is not obvious.
 - `bun run test` exits 0 — every skill discovers, installs, and leaves the source
   unchanged.
 - `bun run list` shows every skill the change adds or touches.
+- The commit message passes the Git Commit Message Policy — no tool-generated trailer.
 - Documentation reflects what was actually verified — no aspirational wording.
 - No file references a path, flag, or command that does not exist.
 - A role's registry entry matches its skill: `status`, `maturity`, and `skill` path
