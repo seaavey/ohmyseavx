@@ -151,8 +151,8 @@ to. A delegate that lies in its report is therefore also untested.
 | Existing skills functional | done (§13) |
 | Existing evaluation history preserved | done (validator enforces it) |
 | All validation gates pass | done (§13) |
-| GitHub Actions CI passes | see §13 — local-equivalent checks pass; the push triggers CI |
-| Commit pushed | §14 |
+| GitHub Actions CI passes | done — run `47490860201` on `271db17`, conclusion `success` |
+| Commit pushed | done — `271db17` on `main` (§14) |
 
 ## 12. Workflow skill
 
@@ -179,6 +179,10 @@ Commands and results are in [`phase-6/evidence/validation.txt`](phase-6/evidence
 Target repository: local patches only; no branch, commit, or push reached
 `seaavey/WABot-SaaS`. This repository received the campaign artifacts, the new skill, the
 validator and its tests, and an updated README and orchestrator references.
+
+OhMySeaavx: commit `271db17` pushed to `main` (38 files, +2744/−2). The CI run it
+triggered, `47490860201` (`Validate skills`), completed with `success` in 13s against the
+same gates listed in §13.
 
 ## 15. Remaining limitations
 
