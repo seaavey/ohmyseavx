@@ -1,0 +1,463 @@
+diff --git a/frontend/src/pages/activity.test.tsx b/frontend/src/pages/activity.test.tsx
+new file mode 100644
+index 0000000..163d1c4
+--- /dev/null
++++ b/frontend/src/pages/activity.test.tsx
+@@ -0,0 +1,161 @@
++import { describe, expect, it } from "bun:test"
++import { renderToStaticMarkup } from "react-dom/server"
++import {
++  ActiveFilters,
++  INITIAL_ACTIVITY_FILTERS,
++  activeActivityFilters,
++  removeActivityFilter,
++  type ActivityFilterState,
++} from "./activity"
++
++/**
++ * `bun test` has no DOM in this repository (see frontend-testing reference), so the
++ * chip list is asserted through `renderToStaticMarkup` of the shipped component plus
++ * the pure state transitions the chips call. No hand-written expected markup is
++ * compared, and no source text is inspected.
++ */
++
++const ALL_ACTIVE: ActivityFilterState = {
++  deviceId: "dev-1",
++  category: "bot",
++  search: "disconnect",
++  days: 7,
++}
++
++function renderChips(state: ActivityFilterState, deviceName?: string): string {
++  return renderToStaticMarkup(
++    <ActiveFilters filters={state} deviceName={deviceName} onRemove={() => {}} onClearAll={() => {}} />,
++  )
++}
++
++function removeButtonNames(html: string): string[] {
++  return [...html.matchAll(/aria-label="(Hapus filter [^"]+)"/g)].map((match) => match[1] as string)
++}
++
++describe("activity active filters", () => {
++  it("derives one chip per active filter, in a stable order", () => {
++    expect(activeActivityFilters(ALL_ACTIVE, "Device A")).toEqual([
++      { key: "category", label: "Kategori", value: "Bot" },
++      { key: "device", label: "Perangkat", value: "Device A" },
++      { key: "search", label: "Pencarian", value: "disconnect" },
++      { key: "days", label: "Waktu", value: "7 hari terakhir" },
++    ])
++  })
++
++  it("derives no chips from the initial filter state", () => {
++    expect(activeActivityFilters(INITIAL_ACTIVITY_FILTERS)).toEqual([])
++    expect(renderChips(INITIAL_ACTIVITY_FILTERS)).toBe("")
++  })
++
++  it("does not treat an untrimmed search box as an active filter", () => {
++    expect(activeActivityFilters({ ...INITIAL_ACTIVITY_FILTERS, search: "   " })).toEqual([])
++  })
++
++  it("names every supported time window in the chip", () => {
++    const label = (days: number) => activeActivityFilters({ ...INITIAL_ACTIVITY_FILTERS, days })[0]?.value
++    expect(label(1)).toBe("24 jam terakhir")
++    expect(label(7)).toBe("7 hari terakhir")
++    expect(label(30)).toBe("30 hari terakhir")
++    expect(label(90)).toBe("90 hari terakhir")
++  })
++
++  it("renders a readable chip for each active filter", () => {
++    const html = renderChips(ALL_ACTIVE, "Device A")
++    for (const text of [
++      "Kategori",
++      "Bot",
++      "Perangkat",
++      "Device A",
++      "Pencarian",
++      "disconnect",
++      "Waktu",
++      "7 hari terakhir",
++    ]) {
++      expect(html).toContain(text)
++    }
++  })
++
++  it("removes only the category filter", () => {
++    expect(removeActivityFilter(ALL_ACTIVE, "category")).toEqual({ ...ALL_ACTIVE, category: "all" })
++  })
++
++  it("removes only the device filter", () => {
++    expect(removeActivityFilter(ALL_ACTIVE, "device")).toEqual({ ...ALL_ACTIVE, deviceId: "all" })
++  })
++
++  it("removes only the search filter", () => {
++    expect(removeActivityFilter(ALL_ACTIVE, "search")).toEqual({ ...ALL_ACTIVE, search: "" })
++  })
++
++  it("removes only the time-range filter", () => {
++    expect(removeActivityFilter(ALL_ACTIVE, "days")).toEqual({ ...ALL_ACTIVE, days: 0 })
++  })
++
++  it("keeps the search filter when the category chip is removed", () => {
++    expect(activeActivityFilters(removeActivityFilter(ALL_ACTIVE, "category"))).toContainEqual({
++      key: "search",
++      label: "Pencarian",
++      value: "disconnect",
++    })
++  })
++
++  it("keeps the time range when the device chip is removed", () => {
++    expect(activeActivityFilters(removeActivityFilter(ALL_ACTIVE, "device"))).toContainEqual({
++      key: "days",
++      label: "Waktu",
++      value: "7 hari terakhir",
++    })
++  })
++
++  it("keeps the category when the search chip is removed", () => {
++    expect(activeActivityFilters(removeActivityFilter(ALL_ACTIVE, "search"))).toContainEqual({
++      key: "category",
++      label: "Kategori",
++      value: "Bot",
++    })
++  })
++
++  it("keeps the other filters when the time-range chip is removed", () => {
++    const remaining = activeActivityFilters(removeActivityFilter(ALL_ACTIVE, "days"), "Device A")
++    expect(remaining.map((filter) => filter.key)).toEqual(["category", "device", "search"])
++    expect(renderChips(removeActivityFilter(ALL_ACTIVE, "days"), "Device A")).not.toContain("7 hari terakhir")
++  })
++
++  it("clears every filter back to the initial state", () => {
++    expect(activeActivityFilters(INITIAL_ACTIVITY_FILTERS)).toHaveLength(0)
++    expect(INITIAL_ACTIVITY_FILTERS).toEqual({
++      deviceId: "all",
++      category: "all",
++      search: "",
++      days: 0,
++    })
++  })
++
++  it("gives every removal control its own accessible name", () => {
++    const html = renderChips(ALL_ACTIVE, "Device A")
++    expect(removeButtonNames(html)).toEqual([
++      "Hapus filter kategori",
++      "Hapus filter perangkat",
++      "Hapus filter pencarian",
++      "Hapus filter waktu",
++    ])
++  })
++
++  it("renders the removal controls as native buttons, not clickable elements", () => {
++    const html = renderChips(ALL_ACTIVE, "Device A")
++    const removalButtons = [...html.matchAll(/<button[^>]*aria-label="Hapus filter [^"]+"[^>]*>/g)].map(
++      (match) => match[0],
++    )
++    expect(removalButtons).toHaveLength(4)
++    for (const button of removalButtons) {
++      expect(button).toContain('type="button"')
++    }
++    expect(html).not.toContain('role="button"')
++    expect(html).not.toContain('tabindex="0"')
++  })
++
++  it("offers a named clear-all control beside the chips", () => {
++    const html = renderChips(ALL_ACTIVE, "Device A")
++    expect(html).toContain("Hapus semua filter")
++  })
++})
+diff --git a/frontend/src/pages/activity.tsx b/frontend/src/pages/activity.tsx
+index 76e7e22..1aca07e 100644
+--- a/frontend/src/pages/activity.tsx
++++ b/frontend/src/pages/activity.tsx
+@@ -51,6 +51,146 @@ function dayLabel(date: Date): string {
+   return dayFormat.format(date)
+ }
+ 
++/** The filter state the page owns. One object, so removing again leaves the rest intact. */
++export type ActivityFilterState = {
++  deviceId: string
++  category: ActivityCategory | "all"
++  search: string
++  days: number
++}
++
++export const INITIAL_ACTIVITY_FILTERS: ActivityFilterState = {
++  deviceId: "all",
++  category: "all",
++  search: "",
++  days: 0,
++}
++
++export type ActivityFilterKey = "category" | "device" | "search" | "days"
++
++export type ActiveActivityFilter = {
++  key: ActivityFilterKey
++  label: string
++  value: string
++}
++
++const CATEGORY_LABELS: Record<ActivityCategory, string> = {
++  status: "Status",
++  bot: "Bot",
++  owner: "Owner",
++  transfer: "Transfer",
++  group: "Grup",
++  premium: "Premium",
++}
++
++const DAY_LABELS: Record<number, string> = {
++  1: "24 jam terakhir",
++  7: "7 hari terakhir",
++  30: "30 hari terakhir",
++  90: "90 hari terakhir",
++}
++
++/** The accessible name each chip's remove control gets; the chip text is its label. */
++const FILTER_NOUNS: Record<ActivityFilterKey, string> = {
++  category: "kategori",
++  device: "perangkat",
++  search: "pencarian",
++  days: "waktu",
++}
++
++/**
++ * The chips the page shows, in the order the controls appear. This is also the page's
++ * definition of "filtered": one place decides whether a filter is active, so a chip
++ * and the query sent to the server cannot disagree.
++ */
++export function activeActivityFilters(
++  filters: ActivityFilterState,
++  deviceName?: string,
++): ActiveActivityFilter[] {
++  const active: ActiveActivityFilter[] = []
++  if (filters.category !== "all") {
++    active.push({ key: "category", label: "Kategori", value: CATEGORY_LABELS[filters.category] })
++  }
++  if (filters.deviceId !== "all") {
++    active.push({ key: "device", label: "Perangkat", value: deviceName ?? "Perangkat dipilih" })
++  }
++  const search = filters.search.trim()
++  if (search) active.push({ key: "search", label: "Pencarian", value: search })
++  if (filters.days !== 0) {
++    active.push({
++      key: "days",
++      label: "Waktu",
++      value: DAY_LABELS[filters.days] ?? `${filters.days} hari terakhir`,
++    })
++  }
++  return active
++}
++
++/** Drop one filter and keep the others, so removing a chip never resets its neighbours. */
++export function removeActivityFilter(
++  filters: ActivityFilterState,
++  key: ActivityFilterKey,
++): ActivityFilterState {
++  switch (key) {
++    case "category":
++      return { ...filters, category: "all" }
++    case "device":
++      return { ...filters, deviceId: "all" }
++    case "search":
++      return { ...filters, search: "" }
++    case "days":
++      return { ...filters, days: 0 }
++  }
++}
++
++/**
++ * The filters currently in effect. Each is removable on its own, and the list is only
++ * rendered while at least one filter is active.
++ */
++export function ActiveFilters({
++  filters,
++  deviceName,
++  onRemove,
++  onClearAll,
++}: {
++  filters: ActivityFilterState
++  deviceName?: string
++  onRemove: (key: ActivityFilterKey) => void
++  onClearAll: () => void
++}) {
++  const active = activeActivityFilters(filters, deviceName)
++  if (active.length === 0) return null
++
++  return (
++    <div className="flex flex-wrap items-center gap-2">
++      <ul aria-label="Filter aktif" className="flex min-w-0 flex-wrap items-center gap-2">
++        {active.map((filter) => (
++          <li key={filter.key}>
++            <Badge
++              variant="outline"
++              className="gap-1 rounded-full bg-card py-0.5 pr-0.5 pl-2.5 text-meta font-normal"
++            >
++              <span className="text-muted-foreground">{filter.label}:</span>
++              <span className="max-w-48 truncate text-foreground">{filter.value}</span>
++              <button
++                type="button"
++                onClick={() => onRemove(filter.key)}
++                aria-label={`Hapus filter ${FILTER_NOUNS[filter.key]}`}
++                className="ml-0.5 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
++              >
++                <IconX size={12} aria-hidden="true" />
++              </button>
++            </Badge>
++          </li>
++        ))}
++      </ul>
++      <Button variant="ghost" size="sm" onClick={onClearAll}>
++        Hapus semua filter
++      </Button>
++    </div>
++  )
++}
++
+ /** The resolved kind for a row, from the shared event-type map. */
+ function rowKind(log: ActivityLog) {
+   const kind = activityKind(log.event_type)
+@@ -158,18 +298,17 @@ export function ActivityPage() {
+   const devices = useDevices(session.isSuccess)
+   const { stream } = useDeviceStream(devices.isSuccess)
+ 
+-  const [deviceId, setDeviceId] = useState<string>("all")
+-  const [category, setCategory] = useState<ActivityCategory | "all">("all")
+-  const [search, setSearch] = useState("")
+-  const [days, setDays] = useState<number | 0>(0)
++  const [state, setState] = useState<ActivityFilterState>(INITIAL_ACTIVITY_FILTERS)
++  const updateFilters = (patch: Partial<ActivityFilterState>) =>
++    setState((previous) => ({ ...previous, ...patch }))
+ 
+   // The filters go to the server: paging a client-filtered list of 100 rows found
+   // nothing from last week, because the row was never in the page.
+   const filters = {
+-    deviceId: deviceId === "all" ? undefined : deviceId,
+-    category,
+-    search,
+-    days: days === 0 ? undefined : days,
++    deviceId: state.deviceId === "all" ? undefined : state.deviceId,
++    category: state.category,
++    search: state.search,
++    days: state.days === 0 ? undefined : state.days,
+   }
+ 
+   const pages = useActivityPages(filters, session.isSuccess)
+@@ -199,7 +338,9 @@ export function ActivityPage() {
+   }, [summary.data])
+ 
+   const uniqueDevices = summary.data?.by_device.length ?? 0
+-  const filtered = category !== "all" || deviceId !== "all" || search.trim() !== "" || days !== 0
++  const selectedDeviceName = devices.data?.find((device) => device.id === state.deviceId)?.name
++  const activeFilters = activeActivityFilters(state, selectedDeviceName)
++  const filtered = activeFilters.length > 0
+ 
+   return (
+     <AppShell
+@@ -239,8 +380,8 @@ export function ActivityPage() {
+             <SegmentedControl<ActivityCategory | "all">
+               label="Saring kategori aktivitas"
+               name="activity-category"
+-              value={category}
+-              onChange={setCategory}
++              value={state.category}
++              onChange={(value) => updateFilters({ category: value })}
+               options={[
+                 { value: "all", label: "Semua" },
+                 { value: "status", label: "Status" },
+@@ -258,16 +399,16 @@ export function ActivityPage() {
+                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+               />
+               <Input
+-                value={search}
+-                onChange={(event) => setSearch(event.target.value)}
++                value={state.search}
++                onChange={(event) => updateFilters({ search: event.target.value })}
+                 placeholder="Cari aktivitas"
+                 aria-label="Cari deskripsi aktivitas atau nama perangkat"
+                 className="pl-9"
+               />
+-              {search ? (
++              {state.search ? (
+                 <button
+                   type="button"
+-                  onClick={() => setSearch("")}
++                  onClick={() => updateFilters({ search: "" })}
+                   aria-label="Hapus pencarian"
+                   className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:text-foreground"
+                 >
+@@ -278,7 +419,7 @@ export function ActivityPage() {
+           </div>
+ 
+           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+-            <Select value={deviceId} onValueChange={setDeviceId}>
++            <Select value={state.deviceId} onValueChange={(value) => updateFilters({ deviceId: value })}>
+               <SelectTrigger aria-label="Saring perangkat" className="w-full text-meta sm:w-56">
+                 <SelectValue placeholder="Semua perangkat" />
+               </SelectTrigger>
+@@ -292,7 +433,10 @@ export function ActivityPage() {
+               </SelectContent>
+             </Select>
+ 
+-            <Select value={String(days)} onValueChange={(value) => setDays(Number(value))}>
++            <Select
++              value={String(state.days)}
++              onValueChange={(value) => updateFilters({ days: Number(value) })}
++            >
+               <SelectTrigger aria-label="Saring rentang waktu" className="w-full text-meta sm:w-48">
+                 <SelectValue />
+               </SelectTrigger>
+@@ -304,23 +448,14 @@ export function ActivityPage() {
+                 <SelectItem value="90">90 hari terakhir</SelectItem>
+               </SelectContent>
+             </Select>
+-
+-            {filtered ? (
+-              <Button
+-                variant="ghost"
+-                size="sm"
+-                onClick={() => {
+-                  setDeviceId("all")
+-                  setCategory("all")
+-                  setSearch("")
+-                  setDays(0)
+-                }}
+-                className="min-h-11 sm:min-h-0"
+-              >
+-                Hapus filter
+-              </Button>
+-            ) : null}
+           </div>
++
++          <ActiveFilters
++            filters={state}
++            deviceName={selectedDeviceName}
++            onRemove={(key) => setState((previous) => removeActivityFilter(previous, key))}
++            onClearAll={() => setState(INITIAL_ACTIVITY_FILTERS)}
++          />
+         </div>
+ 
+         {pages.isPending ? (
+@@ -377,23 +512,6 @@ export function ActivityPage() {
+                     : "Perubahan status, pengaturan bot, dan kepemilikan akan tercatat di sini."}
+                 </EmptyDescription>
+               </EmptyHeader>
+-              {filtered ? (
+-                <EmptyContent>
+-                  <Button
+-                    variant="outline"
+-                    size="sm"
+-                    onClick={() => {
+-                      setDeviceId("all")
+-                      setCategory("all")
+-                      setSearch("")
+-                      setDays(0)
+-                    }}
+-                    className="min-h-11 sm:min-h-0"
+-                  >
+-                    Hapus filter
+-                  </Button>
+-                </EmptyContent>
+-              ) : null}
+             </Empty>
+           </Card>
+         ) : (
