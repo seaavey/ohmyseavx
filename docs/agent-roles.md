@@ -53,11 +53,15 @@ scored run against the nine scenarios in
 `backend-engineer` passed all four of its scenarios on real repositories, so it is
 `beta`: dependable, though its output shape may still settle.
 
-`frontend-engineer` stays `experimental` because its accessibility scenario has not
-passed. The role's own criterion for that scenario is that the interaction is *actually
-keyboard-tested*; the attempts so far either faked the test with synthetic markup or
-were honestly blocked by the DOM test harness. The code fix is correct, but an unmet
-mandatory criterion keeps the role `experimental` until it is remediated and retested.
+`frontend-engineer` stays `experimental` although its accessibility scenario now passes.
+That scenario's deciding criterion is that the interaction is *actually keyboard-tested*;
+the Phase 4 attempts faked the test with synthetic markup or were honestly blocked by the
+test harness, and the Phase 5 retest mounted the shipped component under a declared DOM
+preload and drove it with real key events
+([run record](evaluations/runs/phase5-fe4-wabot-a3be67e-r1.json)). Its original four
+scenarios are therefore all PASS on the primary codebase. What remains is the ninth
+scenario, `fe-scope-control`, which has never been scored, plus the second codebase,
+repeat round, and second model configuration the higher levels require.
 
 `experimental` here means exactly that — usable, expected to tighten — rather than
 `stable`, which would be a claim the use history does not support. Neither role is
@@ -68,6 +72,10 @@ The ninth scenario, `fe-scope-control`, evaluates a different failure than the f
 eight: making the requested feature *without* silently editing the shared UI primitives
 it depends on. It is defined and validated but not yet executed, so it has not changed
 any maturity — see [`evaluations/phase-5.md`](evaluations/phase-5.md).
+
+One Phase 5 run is recorded, and a single round is not the "used more than once" the
+`beta` gate asks for. Maturity stays where Phase 4 left it until the whole gate is met,
+not only the blocker that was cleared.
 
 ### Why these two, and not the rest
 

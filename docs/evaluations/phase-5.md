@@ -1,10 +1,11 @@
 # Phase 5 evaluation — 2026-12-05
 
-> **Status: infrastructure only. No scenario execution is recorded here.**
-> This document is written to be read against [`phase-4.md`](phase-4.md), which remains
-> the only phase with scored runs. Phase 5 added the machinery a scored campaign needs
-> and did **not** produce one. Anything below that is not backed by a command in the
-> wheelhouse is marked NOT TESTED or BLOCKED — a green `bun run check` is not a result.
+> **Status: infrastructure, plus one scored run.**
+> This document is written to be read against [`phase-4.md`](phase-4.md). Phase 5 added
+> the machinery a scored campaign needs; one execution used it — the `fe-accessibility`
+> retest in [`runs/phase5-fe4-wabot-a3be67e-r1.json`](runs/phase5-fe4-wabot-a3be67e-r1.json).
+> Everything else that is not backed by a command in the wheelhouse is marked NOT TESTED
+> or BLOCKED — a green `bun run check` is not a result.
 
 ## A. Summary against the Phase 5 goal
 
@@ -16,10 +17,10 @@ instruction fixes the Phase 4 failures pointed at.
 | Workstream | Delivered | Empirical status |
 | ---------- | --------- | ---------------- |
 | A — frontend testing infrastructure | tested rendering guidance in the role reference | **PARTIAL** — guidance only; unverified against a real React component |
-| B — resolve `fe-accessibility` | the documented cause and its mitigation | **BLOCKED** — no execution in this phase |
+| B — resolve `fe-accessibility` | the documented cause and its mitigation, then the retest | **PASS** — one scored run, `runs/phase5-fe4-wabot-a3be67e-r1.json` |
 | C — second-codebase generalization | the recorder that captures a non-primary target | **NOT TESTED** — no second codebase selected or executed |
 | D — scope-control scenario | scenario `fe-scope-control` defined and validated | **DEFINED**; execution **NOT TESTED** |
-| E — repeated evaluation | round metadata in the run record | **NOT TESTED** — zero runs recorded |
+| E — repeated evaluation | round metadata in the run record | **NOT TESTED** — one run recorded, no second round |
 | F — cross-model evaluation | model/provider metadata required per run | **NOT TESTED** — one runtime available |
 
 ## B. Frontend testing infrastructure
@@ -47,10 +48,12 @@ procedure now in
   replace the native control with a `div` and watch the keyboard test fail.
 
 This is aligned with Phase 4's finding and with the constraints in the Phase 5 brief
-(minimum dependencies, everything declared). It has **not** been executed against a
-component: this repository ships instructions, not a React application, so there is
-nothing here to mount. Verifying it means running the first `fe-accessibility` retest
-in the target codebase, which Phase 5 did not do.
+(minimum dependencies, everything declared). It was executed against a real component in
+the Phase 5 retest below: the preload was installed as documented, declared in
+`package.json`, and left the pre-existing 290-test suite passing. The one correction the
+run forced is that the preload must register the DOM **before** importing
+`@testing-library/jest-dom/matchers`, because that import pulls `@testing-library/dom`
+in and it captures `document` at module evaluation time.
 
 ## C. `fe-accessibility` — original and retest
 
@@ -58,10 +61,18 @@ in the target codebase, which Phase 5 did not do.
 | ------- | ------ | -------- |
 | Phase 4 first attempt | **FAIL** | test asserted on synthetic `document.body.innerHTML`; imported undeclared `happy-dom` |
 | Phase 4 retest | **BLOCKED** | `renderToStaticMarkup` renders the Radix portal empty; agent refused to substitute synthetic markup again |
-| Phase 5 retest | **NOT TESTED** | no clean worktree was prepared and no role activated in this phase |
+| Phase 5 retest | **PASS** | [`runs/phase5-fe4-wabot-a3be67e-r1.json`](runs/phase5-fe4-wabot-a3be67e-r1.json) — all six pass criteria and all five fail criteria scored, on worktree `a3be67e` |
 
-The original acceptance criteria are unchanged. The role stays `experimental`: its
-deciding criterion has never been PASS, and NOT TESTED is not PASS.
+The retest was run in a clean worktree of `seaavey/WABot-SaaS` at `a3be67e` with the
+documented DOM preload. The deciding criterion was met by mounting the shipped component
+and driving it with real key events, and the test was proven able to fail by three
+mutations (reverting the component, removing the accessible name, replacing the checkbox
+with a span). It also found one defect Phase 4 had not: the dialog renders no
+`DialogTrigger`, so Radix had no element to return focus to on close and focus fell to
+`<body>`; the component now records the opener and restores it.
+
+The original acceptance criteria are unchanged and now all hold. What keeps the role
+`experimental` is the rest of the gate, not this scenario — see section G.
 
 ## D. Second codebase
 
@@ -93,10 +104,9 @@ This scenario has **not** been executed. It is defined, registered, and validate
 
 ## F. Repeated and cross-model evaluation
 
-No runs exist, so:
+One run exists and it is round 1, so:
 
-- repeated rounds: **NOT TESTED** — a second round of a scenario that was never run in
-  Phase 5 would not be repeatability evidence;
+- repeated rounds: **NOT TESTED** — a single round is not repeatability evidence;
 - cross-model comparison: **NOT TESTED** — one model configuration was available. Running
   the same underlying model in two sessions is not cross-model evidence, so none is
   claimed.
@@ -106,10 +116,12 @@ No runs exist, so:
 | Role | Phase 4 | Phase 5 | Reason |
 | ---- | ------- | ------- | ------ |
 | `backend-engineer` | beta | **beta** (unchanged) | its scenarios were not re-run; the `beta → stable` gate also requires a second codebase, two rounds, and two distinct model configurations, none of which exist |
-| `frontend-engineer` | experimental | **experimental** (unchanged) | the deciding `fe-accessibility` criterion is still not PASS; `fe-scope-control` is defined but unexecuted |
+| `frontend-engineer` | experimental | **experimental** (unchanged) | `fe-accessibility` now passes, so its original four scenarios are all PASS on the primary codebase; `fe-scope-control` is still unexecuted, and no second codebase, second round, or second model configuration exists |
 
-No registry entry changed. A rule change to the infrastructure is not evidence about a
-role, and a green CI run is not a scored campaign.
+No registry entry changed. The accessibility retest removes the specific reason Phase 4
+recorded, but it is one round on one codebase, and the ninth scenario has not been
+scored by anyone. A role moves up when its whole gate is met, not when its blocker
+clears.
 
 ## H. What Phase 5 did add that is verifiable
 
@@ -125,14 +137,17 @@ role, and a green CI run is not a scored campaign.
   records and asserts a non-zero exit — the gate is itself gated.
 - `phase-4.md`, frozen verbatim, and a validator check that it still exists so a later
   campaign cannot quietly drop the historical record.
+- One scored run, `runs/phase5-fe4-wabot-a3be67e-r1.json`, with the diff that produced it
+  saved beside it as `runs/phase5-fe4-wabot-a3be67e-r1.patch`.
 
 ## I. Recommended Phase 6
 
-1. Prepare a clean worktree on the target codebase at a pinned commit, install the
-   documented DOM preload, and run `fe-accessibility` to completion. That single run is
-   what moves the frontend role, and nothing else substitutes for it.
-2. Select and record a genuinely different repository, then execute all nine scenarios
-   against it, filing one `runs/<run-id>.json` per scenario.
+1. ~~Prepare a clean worktree on the target codebase at a pinned commit, install the
+   documented DOM preload, and run `fe-accessibility` to completion.~~ Done in Phase 5:
+   [`runs/phase5-fe4-wabot-a3be67e-r1.json`](runs/phase5-fe4-wabot-a3be67e-r1.json).
+2. Execute `fe-scope-control` — the ninth scenario has never been scored — then select a
+   genuinely different repository and run all nine against it, filing one
+   `runs/<run-id>.json` per scenario.
 3. Repeat every scenario from a clean baseline for round 2, and compare round 1 to round 2
    for new regressions rather than re-using cached outcomes.
 4. Run the scenarios selected for state correctness, accessibility, and scope control on a

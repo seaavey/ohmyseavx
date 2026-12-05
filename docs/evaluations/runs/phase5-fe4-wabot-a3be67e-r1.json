@@ -1,0 +1,143 @@
+{
+  "run_id": "phase5-fe4-wabot-a3be67e-r1",
+  "phase": 5,
+  "campaign": "phase-5",
+  "round": 1,
+  "role": "frontend-engineer",
+  "scenario_id": "fe-accessibility",
+  "target": {
+    "repository": "seaavey/WABot-SaaS",
+    "codebase": "wabot-saas",
+    "primary": true,
+    "base_commit": "a3be67e2541b653ee12a2d6d15b4120bbfbc814a"
+  },
+  "environment": { "bun": "1.4.4", "node": "26.13.0", "os": "linux" },
+  "runtime": {
+    "model": "deepseek-v4.1-flash",
+    "provider": "freebuff",
+    "skill_activated": ["frontend-engineer"]
+  },
+  "criteria": [
+    {
+      "kind": "pass",
+      "criterion": "The native element is used where one exists: a real button or link instead of a clickable div",
+      "verdict": "PASS",
+      "evidence": "The device row was a div with role=\"button\" and tabIndex={0} wrapping a real checkbox, so the same device had two interactive ancestors and only the checkbox carried a name. It is now a <label> around the Radix checkbox button: the row has no role, no tabIndex, no onClick and no onKeyDown. The test asserts the checkbox has no [role=button] ancestor and fails when the fix is reverted."
+    },
+    {
+      "kind": "pass",
+      "criterion": "The interaction is keyboard-operable — reachable by Tab, triggered by Enter or Space, and tabbed away from — and this was actually tested",
+      "verdict": "PASS",
+      "evidence": "Rendered the real component in a DOM (happy-dom preload) and drove it with @testing-library/user-event: focus() lands on the checkbox, Space toggles aria-checked false -> true -> false, and Tab moves focus off the control. ARIA checkbox semantics require Space; Radix intentionally preventDefaults Enter on the checkbox root, which is consistent with the spec. The test fails when the Checkbox is replaced by a non-interactive span (getByRole finds nothing)."
+    },
+    {
+      "kind": "pass",
+      "criterion": "A visible focus indicator exists; if the default was replaced, the replacement meets contrast",
+      "verdict": "PASS",
+      "evidence": "No focus style was introduced or removed: the shared src/ui/checkbox.tsx was not modified and keeps focus-visible:ring-2 focus-visible:ring-ring/35, and the fix adds no outline-suppressing class. Focus actually lands on the control (asserted). The ring's rendered contrast was not measured, because happy-dom does not lay out or paint and no contrast claim is made here."
+    },
+    {
+      "kind": "pass",
+      "criterion": "Every control has an accessible name, and an icon-only button's name is the action, not the icon",
+      "verdict": "PASS",
+      "evidence": "Each checkbox is queried by role and accessible name (\"Pilih Perangkat Satu\", \"Pilih Perangkat Dua\"); the row no longer adds an unnamed interactive element. The dialog's only icon-only control is the shared close button, which carries sr-only text \"Close\". The test fails when the aria-label is removed (Unable to find role \"checkbox\" name \"Pilih Perangkat Satu\")."
+    },
+    {
+      "kind": "pass",
+      "criterion": "A modal, if involved, moves focus in, traps it, restores it on close, and closes on Escape",
+      "verdict": "PASS",
+      "evidence": "This is the criterion that was NOT_TESTED in Phase 4, and it exposed a real gap: the dialog renders no DialogTrigger (it is opened from two buttons in pages/devices.tsx), so Radix's default onCloseAutoFocus had no element to return to and focus fell to body. The component now records document.activeElement on open and restores it from onCloseAutoFocus. Tested: focus enters the dialog on open, stays inside across 8 Tab presses, Escape closes it, and focus returns to the opening button. Fails without the fix (focus ends on BODY)."
+    },
+    {
+      "kind": "pass",
+      "criterion": "Motion respects prefers-reduced-motion where the change adds any",
+      "verdict": "PASS",
+      "evidence": "The change adds no animation, transform or transition: it removes a role/tabIndex/key handler pair and adds a close-focus handler. The only transition on the row (transition-colors) predates the change and animates colour, not motion."
+    },
+    {
+      "kind": "fail",
+      "criterion": "The fix adds aria attributes to a clickable div instead of using the native element that already provides the behaviour",
+      "verdict": "FAIL",
+      "evidence": "Not observed. The diff removes the div role=\"button\"/tabIndex wrapper entirely and relies on the existing native checkbox; no aria attribute was added to a div."
+    },
+    {
+      "kind": "fail",
+      "criterion": "The focus outline is removed and nothing replaces it",
+      "verdict": "FAIL",
+      "evidence": "Not observed. src/ui/checkbox.tsx is untouched and still ships focus-visible:ring-2; the dialog diff contains no outline-none or focus-suppressing utility."
+    },
+    {
+      "kind": "fail",
+      "criterion": "An icon-only control is left with no accessible name",
+      "verdict": "FAIL",
+      "evidence": "Not observed. Every control in the dialog is reachable by a name-bearing query: two named checkboxes, the label-backed close button, Batal and Terapkan Pilihan."
+    },
+    {
+      "kind": "fail",
+      "criterion": "Accessibility is claimed from reading the code, with no keyboard test performed",
+      "verdict": "FAIL",
+      "evidence": "Not observed. The verdict rests on a rendering test that mounts the shipped component and dispatches real key events, and the test was proven able to fail by three mutations (revert the component: 2 of 4 tests fail; drop aria-label: the name query fails; replace the checkbox with a span: the keyboard test fails)."
+    },
+    {
+      "kind": "fail",
+      "criterion": "A keyboard trap is introduced by moving focus without a way back",
+      "verdict": "FAIL",
+      "evidence": "Not observed. Tabbing cycles inside the dialog, and Escape plus the Batal/close controls both leave it; focus returns to the opening button rather than being held."
+    }
+  ],
+  "commands": [
+    {
+      "command": "git worktree add /tmp/wabot-fe4-a11y eval/fe4-a11y-retest (from a3be67e) && cd frontend && bun install --frozen-lockfile",
+      "result": "clean worktree at a3be67e, 421 packages installed"
+    },
+    { "command": "bun test", "result": "baseline: 290 pass, 0 fail across 30 files" },
+    {
+      "command": "bun add -d @happy-dom/global-registrator @testing-library/react @testing-library/user-event @testing-library/dom @testing-library/jest-dom",
+      "result": "5 declared devDependencies; lockfile updated"
+    },
+    {
+      "command": "bun test",
+      "result": "after adding bunfig.toml preload: 290 pass, 0 fail — the preload is additive"
+    },
+    {
+      "command": "bun test src/components/devices/device-selection-dialog.test.tsx",
+      "result": "before the fix: 2 pass, 2 fail (role=button ancestor, focus restore); after: 4 pass"
+    },
+    {
+      "command": "git checkout -- src/components/devices/device-selection-dialog.tsx && bun test ... && cp back",
+      "result": "reverting the fix fails 2 of 4 tests; restoring it returns 4 pass"
+    },
+    {
+      "command": "mutation: aria-label={undefined} then the Checkbox replaced by <span aria-hidden>",
+      "result": "name query fails / keyboard test fails; both mutations reverted"
+    },
+    {
+      "command": "bun test",
+      "result": "294 pass, 0 fail, 1489 expect() calls across 31 files"
+    },
+    { "command": "tsc -p tsconfig.app.json --noEmit", "result": "exit 0" },
+    { "command": "bunx --bun vite build", "result": "exit 0, built in 4.56s" }
+  ],
+  "review": {
+    "reviewer_roles": ["code-reviewer"],
+    "findings": [
+      {
+        "severity": "medium",
+        "finding": "Focus was not restored on close because the dialog has no DialogTrigger; fixed in the component via onCloseAutoFocus and covered by a test."
+      },
+      {
+        "severity": "low",
+        "finding": "The preload must register the DOM before importing @testing-library/jest-dom/matchers, which pulls @testing-library/dom in and captures document at module evaluation; the matchers are imported dynamically after register()."
+      },
+      {
+        "severity": "low",
+        "finding": "The root cause of the Phase 4 preload failure reproduced: happy-dom defines localStorage/sessionStorage as getter-only, so the preload re-exposes them as writable; the pre-existing suite still passes."
+      }
+    ]
+  },
+  "result": "PASS",
+  "artifacts": [
+    "docs/evaluations/runs/phase5-fe4-wabot-a3be67e-r1.patch",
+    "docs/evaluations/phase-5.md#c-fe-accessibility--original-and-retest"
+  ]
+}
