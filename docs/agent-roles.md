@@ -44,9 +44,11 @@ makes the collection worth installing.
 ### Why `backend-engineer` is beta and `frontend-engineer` is still experimental
 
 Both roles are `implemented` and their procedures are complete. Maturity is decided by a
-scored run against the eight scenarios in
-[`scripts/eval-scenarios.json`](../scripts/eval-scenarios.json); the results are recorded
-in [`role-evaluation.md`](role-evaluation.md).
+scored run against the nine scenarios in
+[`scripts/eval-scenarios.json`](../scripts/eval-scenarios.json); the scored results are in
+[`evaluations/phase-4.md`](evaluations/phase-4.md), and Phase 5's infrastructure work is in
+[`evaluations/phase-5.md`](evaluations/phase-5.md). The scoring procedure is in
+[`role-evaluation.md`](role-evaluation.md).
 
 `backend-engineer` passed all four of its scenarios on real repositories, so it is
 `beta`: dependable, though its output shape may still settle.
@@ -59,7 +61,13 @@ mandatory criterion keeps the role `experimental` until it is remediated and ret
 
 `experimental` here means exactly that — usable, expected to tighten — rather than
 `stable`, which would be a claim the use history does not support. Neither role is
-`stable`: that needs the scenarios to pass again, on other codebases.
+`stable`: that needs the scenarios to pass again, on a genuinely different codebase, over
+at least two rounds, on two distinct model configurations.
+
+The ninth scenario, `fe-scope-control`, evaluates a different failure than the first
+eight: making the requested feature *without* silently editing the shared UI primitives
+it depends on. It is defined and validated but not yet executed, so it has not changed
+any maturity — see [`evaluations/phase-5.md`](evaluations/phase-5.md).
 
 ### Why these two, and not the rest
 

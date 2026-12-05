@@ -157,8 +157,12 @@ none, it is an unverified item in the report, not a skipped one.
 - A regression test for a defect fix, which fails before the fix.
 - Test what the user does, not the component's internals. A test that asserts on
   state shape breaks on every refactor and catches nothing.
+- If the runner has no DOM, give it one before writing the assertion — a mountable
+  environment is a prerequisite for an interaction test, not an afterthought. `bun test`
+  needs a happy-dom preload; Vitest already ships a DOM. A preload must leave the
+  pre-existing suite passing.
 
-Test setup, choosing what to test, and the queries to prefer are in
+Test setup, the DOM preload, choosing what to test, and the queries to prefer are in
 [`references/frontend-testing.md`](references/frontend-testing.md).
 
 ### 11. Review performance
@@ -245,5 +249,7 @@ Done when all of these hold:
 - [ ] An interaction test covers the behaviour, and a defect fix has a regression test.
 - [ ] The interaction test renders the real component and queries what it produced — not
       a hand-written markup string — and every helper it imports is a declared dependency.
+- [ ] The test runner can mount a component (a DOM is configured), and the assertion was
+      shown to fail when the behaviour is broken.
 - [ ] No second implementation of a component or utility the project already has.
 - [ ] The report states what could not be rendered or run.

@@ -15,7 +15,8 @@
     "check": "bun run typecheck && bun run validate",
     "catalog": "bun run scripts/catalog.ts",
     "test": "bun run scripts/test-skills.ts",
-    "eval": "bun run scripts/eval-roles.ts",
+    "eval": "bun run scripts/eval-roles.ts && bun run scripts/validate-eval-runs.ts",
+    "eval:runs": "bun run scripts/validate-eval-runs.ts",
     "list": "bunx skills add . --list"
   },
   "devDependencies": {

@@ -35,7 +35,9 @@ jobs:
       - name: Validate skill definitions
         run: bun run validate
 
-      - name: Check role specifications and evaluation scenarios
+      # `bun run eval` runs the specification check and then the run-record
+      # validation, so a malformed or duplicate evaluation run fails here.
+      - name: Check role specifications, scenarios, and run records
         run: bun run eval
 
       - name: Confirm the Skills CLI can discover the skills

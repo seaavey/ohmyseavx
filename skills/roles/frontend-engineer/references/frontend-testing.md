@@ -37,6 +37,94 @@ Also confirm the test's own dependencies are declared. A helper imported from a 
 that is not in `package.json` (resolvable only through a hoisted or symlinked
 `node_modules`) breaks on a clean install and is a false pass.
 
+## Make the runner able to render before you test interaction
+
+"Render the real component" is only possible if the runner has a DOM. Establish that
+first, then write the assertion — a proof that a component is keyboard-operable cannot
+be produced by a runner that has no `document`.
+
+### Bun's `bun test` (no DOM by default)
+
+`bun test` runs without a DOM, so `render()` throws `document is not defined`. Install a
+DOM and load it before the test files do, via a preload:
+
+```bash
+bun add -d @happy-dom/global-registrator @testing-library/react \
+  @testing-library/user-event @testing-library/dom @testing-library/jest-dom
+```
+
+```toml
+# bunfig.toml
+[test]
+preload = ["./src/test/setup.ts"]
+```
+
+```ts
+// src/test/setup.ts
+import { GlobalRegistrator } from "@happy-dom/global-registrator"
+
+GlobalRegistrator.register({ url: "http://localhost/", width: 1024, height: 768 })
+
+// React 19 only flushes inside `act` when this flag is set; without it the
+// interaction test logs "update not wrapped in act" and can drop the update.
+;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+
+// Radix primitives reach for these; happy-dom leaves them undefined.
+if (!(globalThis as any).ResizeObserver) {
+  ;(globalThis as any).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+for (const method of ["hasPointerCapture", "setPointerCapture", "releasePointerCapture", "scrollIntoView"]) {
+  if (!(Element.prototype as any)[method]) (Element.prototype as any)[method] = () => false
+}
+```
+
+Three failures this preload's absence produces, each worth recognising:
+
+- **`Cannot call beforeAll() inside a test`** — `@testing-library/react` sets up its act
+  environment at import time; a dynamic `await import(...)` inside a test body trips
+  this. Import it at the top of the file.
+- **`Attempted to assign to readonly property` on `sessionStorage`** — happy-dom defines
+  `localStorage`/`sessionStorage` as getter-only accessors, so a pre-existing test that
+  swaps in a fake throws. Re-expose them as writable data properties right after
+  `register()`:
+
+  ```ts
+  for (const key of ["localStorage", "sessionStorage"] as const) {
+    const d = Object.getOwnPropertyDescriptor(globalThis, key)
+    if (d?.get) Object.defineProperty(globalThis, key, {
+      value: d.get.call(globalThis), writable: true, configurable: true,
+    })
+  }
+  ```
+
+  A regression in the pre-existing suite after adding a preload means the preload is
+  wrong, not the suite — make it additive and re-run the whole suite.
+
+### Vitest (already has a DOM)
+
+If the project already runs Vitest, use its `environment: "jsdom"` and `setupFiles`.
+Do not add happy-dom on top; do not run both runners for frontend tests.
+
+### When DOM emulation is not enough
+
+happy-dom/jsdom do not lay out or paint. A claim about *visual* layout (breakpoint,
+overflow, focus-ring contrast) still needs a real browser — Playwright against a built
+preview or the dev server. Keep emulated interaction tests for logic and keyboard
+semantics, and use a browser for anything that depends on geometry.
+
+## Prove the test can fail before trusting it
+
+A test that renders the component can still pass for the wrong reason. Before reporting
+it, break the behaviour on purpose and watch the assertion fail:
+
+- Remove the control's accessible name (`aria-label={undefined}`) and confirm the
+  `getByRole(..., { name })` query fails.
+- Replace the native control with a non-focusable `div`/`span` and confirm the keyboard
+  toggle test fails.
+
+If the test still passes after breaking the behaviour, it is not testing the behaviour.
+Restore the component and confirm it passes again.
+
 Priority:
 
 1. `getByRole` — the element's job. `getByRole("button", { name: "Save" })`.
